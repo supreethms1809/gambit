@@ -14,13 +14,21 @@ Results are not typed here. Name the command and the records it read.
 
 ## Next session
 
-On the GH200:
+The shift rerun is in progress (2026-12-06). Resume with the same command. It skips a cell whose marker matches the current stamp.
+
+- Command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`
+- Log: `results/paper/logs/launch_shift.log`. Cell logs: `results/paper/logs/runs/`.
+- Gate records: `results/paper/gate_shift/`. Val records: `results/paper/cells/val/shift/`.
+- The `11bdeb54` cells were copied to `results/archive/2026-12-06-shift-11bdeb54/` before this launch. They do not count.
+- When the four gate cells finish, read them with `scripts/gate_shift.py --records results/paper/gate_shift --split val` and `scripts/check_degenerate.py` (D2 and D4 gate, D3 and D9 reported). Do not read the shift test split. The shift plan is not frozen.
+- The decomposition test read finished on 2026-10-28. Its writing notes are `results/paper/draft/TEST_FINDINGS.md`. The decomposition plan stays frozen (`EVAL_PLAN.md` 13.10, tag `eval-plan-frozen`).
+
+The decomposition test read, as launched on 2026-10-27:
 - **The plan is frozen** (2026-10-27, `EVAL_PLAN.md` 13.10, tag `eval-plan-frozen`). The user signed off 13.9.
-- **The test read is running:** `scripts/launch_partition_test.py`, 150 cells, config hash `291bd2d48c5502e4`, method `f9a6e7ed`.
+- **The test read finished** 2026-10-28: `scripts/launch_partition_test.py`, 150 cells, config hash `291bd2d48c5502e4`, method `f9a6e7ed`.
   - Log: `results/paper/logs/launch_test.log`. Per-cell logs: `results/paper/logs/test/`.
   - Records: `results/paper/cells/test/partition/` and `results/paper/csci/vit_grid7/test/partition/`.
-  - If it stops, resume with the same command. It skips finished cells.
-- **The read-out is wired** (`EVAL_PLAN.md` 13.13): `PYTHONPATH=. python scripts/partition_tests.py --split test`, once the test queue has finished. Run it with the `ct` env or gambitEnv. It writes `results/paper/analysis/tests_test/`. The val run is in `results/paper/analysis/tests_val/`.
+- **The read-out has been run** (`EVAL_PLAN.md` 13.13): `results/paper/analysis/tests_test/`. The val run is in `results/paper/analysis/tests_val/`.
 - **The search tests S1–S3** were declared in `EVAL_PLAN.md` 13.11 on 2026-10-27, before any test record was read. The user also confirmed the pooled reading of the ceiling check.
 - **The paper's CDEA row is `cdea@lr0.05_t50`** (13.10 selection). The best rule row is `subtract`. The ablations are compared with the default `cdea` from the same cell (13.12).
 - **Test record layout differs from val.** On test, `occlusion_onesided` and the ViT-B/16 adjacent cells at 14×14 sit inside `results/paper/cells/test/partition/`, not in `csci/fair` or `csci/vit_adjacent`. The 7×7 cells are in `results/paper/csci/vit_grid7/test/partition/`. Point `tools/paper_numbers.py --split test` at these roots.
@@ -64,12 +72,12 @@ On the GH200:
 
 ## Running
 
-Last recorded on 2026-10-25, 04:05 local. Method hash at the tree is `f9a6e7ed` (the ρ fix). `8425b129` is accepted as equivalent for it (`scripts/equivalent_hashes.json`, the user's decision of 2026-10-25, evidence `results/paper/logs/rho_fix/equivalence_check.log`), so the readouts count both and say so. **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
-- **Complete val set, 206 cells.** PID 91794. ρ 0.3/0.7 (fixed), ViT adjacent at 14×14 and 7×7, the one-sided row on natural images, natural val seeds 1–4 on both backbones, ViT 7×7 natural seeds 1–4. Three ViT and three ResNet cells at a time, `gambitEnv`.
-  - Command (resumes; skips finished cells): `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u results/paper/logs/launch_complete_val.py`
-  - Log: `results/paper/logs/launch_complete_val.log`. Cell logs: `results/paper/logs/complete_val/`.
-- **Test read: not launched.** It waits for the sign-off of `EVAL_PLAN.md` 13.9 and the freeze.
-- Finished on 2026-10-24/25: checkpoint training (120 of 120), the CSCI queue (40), ViT 7×7 (13), the 31-cell rerun at `8425b129`, and the ρ fix with its same-rows check.
+Last recorded on 2026-12-06. Method hash at the tree is `f9a6e7ed`. Knobs hash `38f5d7c0`. `8425b129` is accepted as equivalent for the decomposition readouts (`scripts/equivalent_hashes.json`). **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
+- **Shift gate and shift-val, 14 cells.** PID 22075. Started 2026-12-06. `gambitEnv`. Two large and two small at a time, `--keep-going`. Val only. No `--final`.
+  - Command (resumes; skips finished cells): `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`
+  - Log: `results/paper/logs/launch_shift.log`. Cell logs: `results/paper/logs/runs/`.
+  - First four cells, started together: `shift-val` planted-patch ViT-B/16 seed 0 (pid 22146), `shift-gate` planted-patch ResNet-50 seed 0 (pid 22149), `shift-val` planted-patch ResNet-50 seed 0 (pid 22152), `shift-val` Waterbirds ResNet-50 seed 0 (pid 22155).
+- The decomposition queues in the entries below have finished. See the manifest. Do not resume them.
 
 (Earlier entries of this section follow.)
 
@@ -184,15 +192,13 @@ Last recorded on 2026-10-25, 04:05 local. Method hash at the tree is `f9a6e7ed` 
 
 ## Shift paper
 
-A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented on 2026-10-14 and ready for the val gate. The test split stays locked.
-- **Checkpoints** (on the GH200):
-  - seed 0: the four shift fine-tunes (`colored_mnist`, `planted_patch`, `imagenet9`, `waterbirds`) on both backbones;
-  - seed 1: not trained; the `shift-gate` phase trains Waterbirds and `planted_patch` ResNet-50 first;
-  - Stanford Dogs restyled trains in the chain.
-- **Known errors.** `cdea_shift:S6_precomputed` errors without a maps directory, like A8. Every other core method and ablation ran on a fast smoke cell (`planted_patch`, n = 2).
+A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented on 2026-10-14. The val rerun at the current hash started 2026-12-06 (Running). The test split stays locked. The plan is not frozen.
+- **Checkpoints** (on the GH200): seeds 0–4 of `colored_mnist`, `planted_patch`, `imagenet9` and `waterbirds` on both backbones, from the training that finished 2026-10-24. Stanford Dogs uses the breed probes from the same training. The background-style file is `results/paper/shift_pairs/dogs_styles_train.pt`.
+- **Known errors.** `cdea_shift:S6_precomputed` errors without a maps directory, like A8. The rerun leaves S6 out. Every other core method and ablation ran on a fast smoke cell (`planted_patch`, n = 2).
+- **Previous cells.** Nine val cells at method `11bdeb54`, knobs `4d561871`, were copied to `results/archive/2026-12-06-shift-11bdeb54/` and are not scored. The 2026-10-20 scorer changes (converged ROAD fill, the shift random floor, deletion `extremal_shift`) make them incomparable.
 
 **Plan**
-- [ ] SH1. The gate: Waterbirds and `planted_patch` val, ResNet-50, seeds 0 and 1, n = 64, area 5%. The `shift-gate` phase runs all four cells (Next session, step 3) and trains the missing seed-1 checkpoints first (user decision, 2026-10-14). Records go to `results/paper/gate_shift/`, apart from `shift-val`.
+- [ ] SH1. The gate: Waterbirds and `planted_patch` val, ResNet-50, seeds 0 and 1, n = 64, area 5%. Launched 2026-12-06 in the shift queue (Running). Records go to `results/paper/gate_shift/`. The `11bdeb54` gate cells do not count.
 - [ ] SH2. Read the gate and check the degenerate routes:
   ```bash
   PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val
@@ -200,7 +206,7 @@ A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented o
   ```
   - D2 and D4 are gates. D3 and D9 are reported.
   - The stop rule is in `SHIFT_EVAL_PLAN.md`.
-- [ ] SH3. After the gate, per-dataset selection: `launch_runs.py --phases shift-val`. That covers the 5 shift datasets on both backbones, seed 0, areas 5/10/25%, the candidates, and S1–S8 without S6 on Waterbirds and `planted_patch` ResNet-50. The sixth dataset and seeds 1–4 come after that.
+- [ ] SH3. Per-dataset val cells: the same queue runs `shift-val` with the gate. Five datasets, both backbones, seed 0, areas 5/10/25%, the core methods, the candidates, and S1–S8 without S6 on Waterbirds and `planted_patch` ResNet-50. The sixth dataset and seeds 1–4 come after that. Selection waits until SH2.
 
 ## Open decisions
 
@@ -258,6 +264,8 @@ Not part of this plan unless reopened:
 - `results/paper/shift_pairs/preview.png` (2026-10-03) shows the `planted_patch` patch moved, from before the in-place counterfactual. No script regenerates it. Do not use it in a figure.
 
 ## Log
+
+- **2026-12-06, shift rerun launched.** `scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`, PID 22075, log `results/paper/logs/launch_shift.log`. Fourteen val cells, stamp `f9a6e7ed` / `38f5d7c0`. The `11bdeb54` cells were archived first at `results/archive/2026-12-06-shift-11bdeb54/`. No test split.
 
 - **2026-10-27, read-out wired.** `scripts/partition_tests.py` computes D1″a, D1″b, the framing comparison and S1–S3 (`EVAL_PLAN.md` 13.13). It is tested on synthetic records and reproduces the val numbers. No test record was read.
 
