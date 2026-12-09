@@ -141,6 +141,16 @@ def test_a_method_error_fails_the_cell_but_known_gaps_do_not(tmp_path, monkeypat
     assert (lr.marker_dir(cell) / f"{cell.id}.failed").is_file()
 
 
+def test_skip_drops_the_named_cell_and_rejects_an_unknown_id(tmp_path):
+    cells = _cells(tmp_path, "--phases", "shift-gate,shift-val",
+                   "--skip", "shift-val__val_shift_stanford_dogs_resnet50_seed0")
+    assert len(cells) == 13
+    assert not any(c.dataset == "stanford_dogs" and c.backbone == "resnet50" for c in cells)
+    assert any(c.dataset == "stanford_dogs" and c.backbone == "vit_b_16" for c in cells)
+    with pytest.raises(SystemExit):
+        _cells(tmp_path, "--phases", "shift-val", "--skip", "not-a-cell")
+
+
 def test_child_argv_drops_the_parallel_flags():
     argv = ["--phases", "dev", "--large", "3", "--small=1", "--keep-going", "--no-fill", "--mem-gate-gb", "8"]
     assert lr.child_argv(argv, "X") == ["--phases", "dev", "--one", "X"]

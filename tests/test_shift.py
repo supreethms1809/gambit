@@ -114,6 +114,27 @@ def test_shift_assign_recovers_robust_and_shortcut_cells_and_keeps_budgets():
     assert bool(((robust + shortcut) <= 1.0 + 1e-6).all())
 
 
+def test_search_keeps_the_assignment_unless_the_full_payoff_rises():
+    from cdea.shift import robust_payoff
+
+    model = _Cell().eval()
+    x_id, x_ood = _views()
+    y = model(x_id).argmax(-1)
+    g = shift_cell_drops(model, [x_id, x_ood], y, 4, 4)
+    robust, shortcut = shift_assign(model, [x_id, x_ood], 4, 4, 0.25, g=g)
+    out = allocate_shift(
+        model, [x_id, x_ood], 4, 4, 0.25,
+        ShiftConfig(steps=5, lr=0.2, init="evidence", boundary_shift=False),
+        start=(robust, shortcut),
+    )
+    reference = [log_odds(model(view), y) for view in (x_id, x_ood)]
+    found = robust_payoff(model, [x_id, x_ood], y, out.robust, 4, 4, reference=reference)
+    found = found + transplant_payoff(model, [x_id, x_ood], y, out.shortcut, 4, 4, reference=reference)
+    base = robust_payoff(model, [x_id, x_ood], y, robust, 4, 4, reference=reference)
+    base = base + transplant_payoff(model, [x_id, x_ood], y, shortcut, 4, 4, reference=reference)
+    assert torch.all(found + 1e-5 >= base)
+
+
 def test_marginals_and_chunks():
     model = _Cell().eval()
     x_id, x_ood = _views()
