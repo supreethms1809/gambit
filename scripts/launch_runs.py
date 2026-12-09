@@ -213,6 +213,12 @@ def build_cells(args) -> list[Cell]:
              if (datasets is None or c.dataset in datasets)
              and (backbones is None or c.backbone in backbones)
              and (seeds is None or str(c.seed) in seeds)]
+    skip = set(_csv(args.skip) or [])
+    missing = skip - {c.id for c in cells}
+    if missing:
+        raise SystemExit(f"--skip names cells that are not in this queue: {sorted(missing)}")
+    if skip:
+        cells = [c for c in cells if c.id not in skip]
     if args.n is not None:
         cells = [replace(c, n=args.n) for c in cells]
     seen: dict[tuple, str] = {}
@@ -430,6 +436,7 @@ def parse(argv=None):
     p.add_argument("--datasets", default=None, help="comma list filter")
     p.add_argument("--backbones", default=None, help="comma list filter")
     p.add_argument("--seeds", default=None, help="comma list filter")
+    p.add_argument("--skip", default=None, help="comma list of cell ids to leave out of this queue")
     p.add_argument("--n", type=int, default=None, help="override n in every cell (smoke only)")
     p.add_argument("--fast", action="store_true", help="smoke knobs; needs --out-root outside results/paper")
     p.add_argument("--model-source", default="auto", choices=["auto", "smoke"],
