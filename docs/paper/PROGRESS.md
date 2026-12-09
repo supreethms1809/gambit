@@ -14,12 +14,12 @@ Results are not typed here. Name the command and the records it read.
 
 ## Next session
 
-The shift rerun is in progress (2026-12-06). Resume with the same command. It skips a cell whose marker matches the current stamp.
+The fixed solver is running (2026-12-09). Thirteen cells. Stanford Dogs ResNet-50 seed 0 is left out. Do not read the shift test split.
 
-- Command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`
+- Command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going --skip shift-val__val_shift_stanford_dogs_resnet50_seed0`
 - Log: `results/paper/logs/launch_shift.log`. Cell logs: `results/paper/logs/runs/`.
 - Gate records: `results/paper/gate_shift/`. Val records: `results/paper/cells/val/shift/`.
-- The `11bdeb54` cells were copied to `results/archive/2026-12-06-shift-11bdeb54/` before this launch. They do not count.
+- The thirteen `f9a6e7ed` cells were copied to `results/archive/2026-12-09-shift-f9a6e7ed/` before this launch. They are the comparison. Stanford Dogs ResNet-50 was stopped and is not in that copy.
 - When the four gate cells finish, read them with `scripts/gate_shift.py --records results/paper/gate_shift --split val` and `scripts/check_degenerate.py` (D2 and D4 gate, D3 and D9 reported). Do not read the shift test split. The shift plan is not frozen.
 - The decomposition test read finished on 2026-10-28. Its writing notes are `results/paper/draft/TEST_FINDINGS.md`. The decomposition plan stays frozen (`EVAL_PLAN.md` 13.10, tag `eval-plan-frozen`).
 
@@ -72,11 +72,11 @@ The decomposition test read, as launched on 2026-10-27:
 
 ## Running
 
-Last recorded on 2026-12-06. Method hash at the tree is `f9a6e7ed`. Knobs hash `38f5d7c0`. `8425b129` is accepted as equivalent for the decomposition readouts (`scripts/equivalent_hashes.json`). **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
-- **Shift gate and shift-val, 14 cells.** PID 22075. Started 2026-12-06. `gambitEnv`. Two large and two small at a time, `--keep-going`. Val only. No `--final`.
-  - Command (resumes; skips finished cells): `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`
+Last recorded on 2026-12-09. Method hash at the tree is `7594e1bc`. Knobs hash `38f5d7c0`. `8425b129` is accepted as equivalent for the decomposition readouts (`scripts/equivalent_hashes.json`). **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
+- **Shift gate and shift-val, fixed solver, 13 cells.** Launcher PID 3431595, started 2026-12-09. `gambitEnv`. Val only. No `--final`. Stamp `7594e1bc` / `38f5d7c0`. Stanford Dogs ResNet-50 seed 0 is skipped.
+  - Command (resumes; skips a cell whose marker matches this stamp): `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-gate,shift-val --keep-going --skip shift-val__val_shift_stanford_dogs_resnet50_seed0`
   - Log: `results/paper/logs/launch_shift.log`. Cell logs: `results/paper/logs/runs/`.
-  - First four cells, started together: `shift-val` planted-patch ViT-B/16 seed 0 (pid 22146), `shift-gate` planted-patch ResNet-50 seed 0 (pid 22149), `shift-val` planted-patch ResNet-50 seed 0 (pid 22152), `shift-val` Waterbirds ResNet-50 seed 0 (pid 22155).
+  - First four cells: planted-patch ViT-B/16 seed 0 (pid 3431701), planted-patch gate ResNet-50 seed 0 (pid 3431704), planted-patch ResNet-50 seed 0 (pid 3431707), Waterbirds ResNet-50 seed 0 (pid 3431710).
 - The decomposition queues in the entries below have finished. See the manifest. Do not resume them.
 
 (Earlier entries of this section follow.)
@@ -192,13 +192,13 @@ Last recorded on 2026-12-06. Method hash at the tree is `f9a6e7ed`. Knobs hash `
 
 ## Shift paper
 
-A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented on 2026-10-14. The val rerun at the current hash started 2026-12-06 (Running). The test split stays locked. The plan is not frozen.
+A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented on 2026-10-14. The fixed-solver val queue started 2026-12-09 (Running), thirteen cells, without Stanford Dogs ResNet-50. The test split stays locked. The plan is not frozen.
 - **Checkpoints** (on the GH200): seeds 0–4 of `colored_mnist`, `planted_patch`, `imagenet9` and `waterbirds` on both backbones, from the training that finished 2026-10-24. Stanford Dogs uses the breed probes from the same training. The background-style file is `results/paper/shift_pairs/dogs_styles_train.pt`.
 - **Known errors.** `cdea_shift:S6_precomputed` errors without a maps directory, like A8. The rerun leaves S6 out. Every other core method and ablation ran on a fast smoke cell (`planted_patch`, n = 2).
-- **Previous cells.** Nine val cells at method `11bdeb54`, knobs `4d561871`, were copied to `results/archive/2026-12-06-shift-11bdeb54/` and are not scored. The 2026-10-20 scorer changes (converged ROAD fill, the shift random floor, deletion `extremal_shift`) make them incomparable.
+- **Previous cells.** Nine val cells at method `11bdeb54`, knobs `4d561871`, were copied to `results/archive/2026-12-06-shift-11bdeb54/` and are not scored. The thirteen cells that finished at method `f9a6e7ed` were copied to `results/archive/2026-12-09-shift-f9a6e7ed/` before this solver rerun. They are the comparison. Stanford Dogs ResNet-50 was stopped and is not in that archive.
 
 **Plan**
-- [ ] SH1. The gate: Waterbirds and `planted_patch` val, ResNet-50, seeds 0 and 1, n = 64, area 5%. Launched 2026-12-06 in the shift queue (Running). Records go to `results/paper/gate_shift/`. The `11bdeb54` gate cells do not count.
+- [ ] SH1. The gate: Waterbirds and `planted_patch` val, ResNet-50, seeds 0 and 1, n = 64, area 5%. Relaunched 2026-12-09 on the fixed solver (Running). Records go to `results/paper/gate_shift/`. The `f9a6e7ed` gate cells are the comparison, in the archive.
 - [ ] SH2. Read the gate and check the degenerate routes:
   ```bash
   PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val
@@ -264,6 +264,8 @@ Not part of this plan unless reopened:
 - `results/paper/shift_pairs/preview.png` (2026-10-03) shows the `planted_patch` patch moved, from before the in-place counterfactual. No script regenerates it. Do not use it in a figure.
 
 ## Log
+
+- **2026-12-09, fixed solver launched, dogs ResNet-50 left out.** Stopped the `f9a6e7ed` queue (launcher 22075, dogs cell 2259395). Archived the thirteen finished cells at `results/archive/2026-12-09-shift-f9a6e7ed/`. Launched `scripts/launch_runs.py --phases shift-gate,shift-val --keep-going --skip shift-val__val_shift_stanford_dogs_resnet50_seed0`, PID 3431595, log `results/paper/logs/launch_shift.log`. Stamp `7594e1bc` / `38f5d7c0`. No test split.
 
 - **2026-12-06, shift rerun launched.** `scripts/launch_runs.py --phases shift-gate,shift-val --keep-going`, PID 22075, log `results/paper/logs/launch_shift.log`. Fourteen val cells, stamp `f9a6e7ed` / `38f5d7c0`. The `11bdeb54` cells were archived first at `results/archive/2026-12-06-shift-11bdeb54/`. No test split.
 
