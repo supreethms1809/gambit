@@ -2,13 +2,31 @@
 
 Status: implemented and ready for val gate and selection runs (`scripts/paper_run.py --game shift`, `scripts/gate_shift.py`, `scripts/check_degenerate.py`). Not frozen; the test split stays locked. This file has no version name.
 
+## Scope
+
+This file is the shift paper only. The method is `cdea_shift` in `cdea/shift.py`, specified by `SHIFT_FORMULATION.md`.
+
+The thirteen val cells that finished on the previous solver are the comparison. Stanford Dogs ResNet-50 was stopped before it finished and is not part of that comparison. The search that starts from the per-cell assignment and trains the hard top-a mask is a new method hash. Comparing it with those cells is not a reason to read the test split.
+
+These are other papers or unfinished extras. They are not rows in this plan:
+
+- the decomposition paper (`EVAL_PLAN.md`, `FORMULATION_DECOMPOSITION.md`)
+- the contrast game (`FORMULATION.md`)
+- the earlier method on tag `framing-v1`, including ablation `S6_precomputed`
+- `r2r`
+- COCO-on-Places
+- worst-group accuracy
+- RISE and the other contrastive baselines
+
+These stay in this plan. They are the shift comparators and the shift ablations: `shift_assign`, `gap_attribution`, `attribution_difference`, `spray`, `extremal_shift`, `random_floor`, ablations S1–S5 and S7–S8, the candidate grid, and areas 5, 10, and 25 percent.
+
 ## Datasets
 
 Waterbirds, ImageNet-9, Stanford Dogs restyled outside the box, planted-patch CIFAR-10 (`planted_patch`), ColoredMNIST (non-spatial), and a sixth dataset (COCO-on-Places, still to be chosen). The five implemented datasets run through `evaluation/run_data.py:shift_sample`.
 
 On `planted_patch` (`evaluation/planted_cues.py:PlantedPatchCIFAR`), `present` (`x_id`) stamps the class-tied hue patch `A` at `a` and the class-neutral checker `B` at `b`. The counterfactual view `moved` changes both patches in-place at `(a, b)` (`A` to foil hue `(label + 5) % 10`, `B` to the inverted checker `1 - B`), and `removed` removes both patches. Because `PlantedPatchClassifier` trains on `present` only, existing `planted_patch` checkpoints are unchanged, and fixed-mask transplant and fixed-mask ROAD deletion act at the exact coordinates `(a, b)` across all views.
 
-Image counts per backbone are the contrastive minimums until this plan is frozen. The gate uses `n = 64`.
+Until this plan is frozen, a shift val cell uses 200 images on ResNet-50 and 64 on ViT-B/16. The gate uses `n = 64`.
 
 ## Scorer null and the 2×2 shift matrix (`evaluation/scores.py`)
 
@@ -34,7 +52,7 @@ Subtracting the `N = 8` random-mask mean null `(ν_rob(a), ν_gap(a))` (`null_sh
 ## Methods
 
 Core (`SHIFT_CORE`):
-- `cdea_shift`: joint Sinkhorn-Adam shift game with binary draws and boundary offsets (`cdea/shift.py`)
+- `cdea_shift`: joint Sinkhorn-Adam shift game that starts from the per-cell assignment, trains the hard top-a mask, and keeps the assignment when its payoff is higher (`cdea/shift.py`)
 - `shift_assign`: exact HiGHS LP assignment of single-cell worst-environment blur deletion `g_{R, r}` and single-cell transplant closure `g_{S, r}` (`baselines/shift_maps.py`)
 - `gap_attribution`: path-integrated gradient of `g_e` along `x_e → x_id` for `S` and min over environments of blur-baseline IG for `R` (`baselines/gap_attribution.py`)
 - `attribution_difference`: elementwise min and max-gap of per-environment Grad-CAM / IG maps (`baselines/shift_maps.py`)
@@ -52,7 +70,7 @@ Per dataset, at most four configurations per method, maximising val `ΔD@a`. The
 
 - **Family S:** ResNet-50 across the shift datasets, two-sided exact Wilcoxon signed-rank (`analysis/stats.py:family_summary`).
 - **Family T-shift:** `SPC@a` on `planted_patch` against the val-chosen comparator, pooling seeds with the within-seed sign-flip permutation test and two-level bootstrap (`analysis/stats.py:seed_pooled_summary`).
-- **Framing rule (`cdea_shift` vs `shift_assign`):** Mirrors the decomposition game. If `shift_assign` matches `cdea_shift`, the contribution is the 2×2 shift intervention formulation, the transplant-vs-deletion payoff definitions, and the additive assignment solver; if `cdea_shift` beats `shift_assign`, joint multi-cell search is the headline method.
+- **Framing rule (`cdea_shift` vs `shift_assign`):** If `shift_assign` matches `cdea_shift`, the contribution is the 2×2 shift intervention formulation, the transplant-versus-deletion payoff definitions, and the additive assignment solver. If `cdea_shift` beats `shift_assign`, joint multi-cell search is the headline method.
 
 ## Gate (`scripts/gate_shift.py`)
 
