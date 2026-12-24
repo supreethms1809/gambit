@@ -35,9 +35,10 @@ Phases (val unless noted):
   shift-gate   Shift. Waterbirds and planted-patch, ResNet-50, seeds 0 and 1,
                n = 64, 5%, the gate's four methods. Written to
                results/paper/gate_shift, so shift-val never overwrites it.
-  shift-val    Shift. The 5 shift datasets, both backbones, seed 0, n = 200 / 64,
+  shift-val    Shift. The 5 shift datasets, both backbones, seeds 0-4, n = 200 / 64,
                areas 5/10/25%, every core method, the candidates, and S1-S8
-               without S6 on Waterbirds and planted-patch ResNet-50.
+               without S6 on Waterbirds and planted-patch ResNet-50. Seed 0 is
+               the development read. Seeds 1-4 are the confirmatory read.
 
 Decomposition areas are 2.5, 5 and 10%, under ROAD and blur.
 
@@ -187,8 +188,9 @@ def _phase_cells(phase: str, args) -> list[Cell]:
             for dataset in SHIFT_DATASETS:
                 abl = shift_ablations if dataset in SHIFT_ABLATION_UNITS and backbone == "resnet50" else ()
                 cands = tuple(c for c in SHIFT_CANDIDATES if candidate_applies(c, backbone))
-                out.append(Cell(phase, "shift", dataset, backbone, 0, "val", N_MIN[("contrastive", backbone)],
-                                shift_methods, cells_root, abl, cands, SHIFT_AREAS))
+                for seed in SEEDS:
+                    out.append(Cell(phase, "shift", dataset, backbone, seed, "val", N_MIN[("contrastive", backbone)],
+                                    shift_methods, cells_root, abl, cands, SHIFT_AREAS))
     else:
         raise ValueError(f"unknown phase {phase!r}")
     return out
@@ -213,6 +215,12 @@ def build_cells(args) -> list[Cell]:
              if (datasets is None or c.dataset in datasets)
              and (backbones is None or c.backbone in backbones)
              and (seeds is None or str(c.seed) in seeds)]
+    skip = set(_csv(args.skip) or [])
+    missing = skip - {c.id for c in cells}
+    if missing:
+        raise SystemExit(f"--skip names cells that are not in this queue: {sorted(missing)}")
+    if skip:
+        cells = [c for c in cells if c.id not in skip]
     if args.n is not None:
         cells = [replace(c, n=args.n) for c in cells]
     seen: dict[tuple, str] = {}
@@ -430,6 +438,7 @@ def parse(argv=None):
     p.add_argument("--datasets", default=None, help="comma list filter")
     p.add_argument("--backbones", default=None, help="comma list filter")
     p.add_argument("--seeds", default=None, help="comma list filter")
+    p.add_argument("--skip", default=None, help="comma list of cell ids to leave out of this queue")
     p.add_argument("--n", type=int, default=None, help="override n in every cell (smoke only)")
     p.add_argument("--fast", action="store_true", help="smoke knobs; needs --out-root outside results/paper")
     p.add_argument("--model-source", default="auto", choices=["auto", "smoke"],

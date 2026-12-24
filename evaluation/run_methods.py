@@ -699,7 +699,22 @@ def cdea_shift_maps(model, xs, backbone, knobs, device, cfg=None, area: float = 
     resolved = _shift_config(cfg, knobs)
     if backbone.startswith("vit") and resolved.backend == "gradcam":
         resolved = replace(resolved, backend="ig")
-    out = allocate_shift(model, xs, grid[0], grid[1], area, resolved)
+    # The joint search starts on the per-cell assignment of the same payoff.
+    # Uniform init and the independent ablation keep their own start.
+    start = None
+    if resolved.kind == "allocate" and resolved.init == "evidence" and not resolved.independent:
+        from baselines.decomposition import assign
+        from core.eval_mode import eval_mode
+        from cdea.shift import shift_cell_drops
+
+        with eval_mode(model), torch.no_grad():
+            y = model(xs[0]).argmax(dim=-1)
+        scores = shift_cell_drops(
+            model, xs, y, grid[0], grid[1], resolved.robust, resolved.shortcut,
+        )
+        plan = assign(scores, float(area) * grid[0] * grid[1])
+        start = (plan[:, 0], plan[:, 1])
+    out = allocate_shift(model, xs, grid[0], grid[1], area, resolved, start=start)
     extra = {
         "initial": out.initial,
         "overshoot": out.overshoot,

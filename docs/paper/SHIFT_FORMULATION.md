@@ -40,9 +40,9 @@ Units that are identical across environments earn exactly 0, so `S` cannot win b
 
 Rows are `{R, S, ∅}`. Each unit's column sums to 1. Each player's row sums to `a · R`, so `a ≤ 1/2`. The empty row receives the rest.
 
-Same log-domain Sinkhorn (`I = 20` unrolled after detached catch-up), same prior initialisation, same straight-through binary draws (`_draw`), same boundary-robust pixel offsets (`_offsets`, one generator seeded by `draw_seed = 0`, never by the batch), same Adam, same per-image summed loss, and the same per-area solve as the decomposition and contrastive games (`cdea/_plan.py`). The objective is to maximise `u_R + u_S`.
+Same log-domain Sinkhorn (`I = 20` unrolled after detached catch-up) and the same boundary-robust pixel offsets (`_offsets`, one generator seeded by `draw_seed = 0`, never by the batch). The joint search starts from the per-cell assignment of the same robust and shortcut payoffs. Each Adam step trains the deterministic hard top-`a` mask, with a straight-through gradient from that mask back to the soft plan. After the search, an image keeps the assignment when the assignment's full payoff is at least as high. The loss is the per-image sum, and the solve is per area. The objective is to maximise `u_R + u_S`.
 
-The prior is sum-normalised class evidence. Robust evidence is the minimum over environments. Shortcut evidence is the mean absolute difference between the id map and each other environment. The log-initialisation uses `ε = 1e-6`. The default evidence is Grad-CAM on ResNet-50 and integrated gradients (blur baseline) on ViT-B/16. Uniform initialisation is an ablation.
+The joint search is initialised from the per-cell assignment above, not from a class-evidence map. Uniform initialisation is an ablation. Grad-CAM on ResNet-50 and integrated gradients on ViT-B/16 remain the maps used by attribution difference.
 
 ## First-order and additive per-cell solutions
 

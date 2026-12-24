@@ -2,8 +2,11 @@
 
 Two players, robust and shortcut, plus an empty row. The robust payoff is the
 worst-environment deletion drop. The shortcut payoff is the gap a transplant
-closes. Both are in nats. The loss is their negated sum. Reuses the Sinkhorn
-plan, binary draws, and boundary offsets of ``cdea._plan``.
+closes. Both are in nats. The loss is their negated sum. The joint search
+starts from the per-cell assignment when one is supplied, trains the
+deterministic hard top-a mask with a straight-through gradient, and keeps the
+assignment on any image whose full payoff the search does not raise. Boundary
+offsets come from ``cdea._plan``.
 """
 
 from __future__ import annotations
@@ -20,14 +23,13 @@ from core.grid import boundary_offset, delete, deletion_baseline, pool_sum, tran
 from core.types import HypothesisSet
 from cdea._plan import (
     SINKHORN_ITERS,
-    _draw,
     _independent_masks,
     _offsets,
     _project,
     _row_targets,
 )
 from cdea.allocation import DRAW_SEED, EPS
-from cdea.sinkhorn import sinkhorn
+from cdea.sinkhorn import hard_top_mass, sinkhorn
 
 
 @dataclass
@@ -259,6 +261,33 @@ def shortcut_scores(units: torch.Tensor, gap: torch.Tensor) -> torch.Tensor:
     return units * sign.unsqueeze(-1)
 
 
+def _theta_from_masks(robust: torch.Tensor, shortcut: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+    """Logits whose hard top cells are the supplied masks. ``robust`` and ``shortcut`` are ``(B, R)``."""
+    units = robust.shape[-1]
+    fill = math.log(1.0 / float(units))
+    chosen = robust.new_tensor(4.0)
+    empty = x.new_full((x.shape[0], units), fill)
+
+    def row(mask: torch.Tensor) -> torch.Tensor:
+        return torch.where(mask > 1e-6, chosen.expand_as(mask), mask.new_full(mask.shape, fill))
+
+    return torch.stack([row(robust), row(shortcut), empty], dim=1).detach().requires_grad_(True)
+
+
+def _hard_players(soft: torch.Tensor, budget: float, exclusive: bool) -> torch.Tensor:
+    """The mask that is scored: hard top-``budget`` per player, straight-through from ``soft``.
+
+    ``soft`` is ``(B, 2, R)``. Joint players stay exclusive. The forward value is
+    the hard mask; the gradient is the soft plan's.
+    """
+    if exclusive:
+        robust, shortcut = _exclusive_top(soft[:, 0].detach(), soft[:, 1].detach(), budget)
+        hard = torch.stack([robust, shortcut], dim=1)
+    else:
+        hard = torch.stack([hard_top_mass(soft[:, player].detach(), budget) for player in range(soft.shape[1])], dim=1)
+    return hard.detach() + (soft - soft.detach())
+
+
 def allocate_shift(
     model: nn.Module,
     xs: list[torch.Tensor],
@@ -266,6 +295,7 @@ def allocate_shift(
     grid_w: int,
     area: float,
     cfg: Optional[ShiftConfig] = None,
+    start: Optional[tuple[torch.Tensor, torch.Tensor]] = None,
 ) -> ShiftAllocation:
     """Solve one area. ``xs[0]`` is the in-distribution view. Every view is ``(B, 3, H, W)``."""
     cfg = cfg or ShiftConfig()
@@ -294,19 +324,29 @@ def allocate_shift(
             y = model(x_id).argmax(dim=-1)
             reference = [log_odds(model(view), y) for view in xs]
         # Evidence needs gradients through the classifier, so it runs before the freeze.
-        evidence = _prior(model, xs, y, grid_h, grid_w, cfg) if cfg.init == "evidence" else None
+        # A supplied assignment replaces that prior: the search starts on its cells.
+        evidence = None
+        if start is None and cfg.init == "evidence":
+            evidence = _prior(model, xs, y, grid_h, grid_w, cfg)
         if cfg.kind == "first_order":
             return _first_order(model, xs, y, reference, grid_h, grid_w, float(area), cfg)
         flags = [p.requires_grad for p in model.parameters()]
         for p in model.parameters():
             p.requires_grad_(False)
         try:
-            theta = _initial_theta(evidence, units, cfg.init, x_id)
+            if start is not None:
+                theta = _theta_from_masks(start[0], start[1], x_id)
+            else:
+                theta = _initial_theta(evidence, units, cfg.init, x_id)
             opt = torch.optim.Adam([theta], lr=float(cfg.lr))
             row_target = _row_targets(players, units, float(area), x_id.device, x_id.dtype)
             dual: list = [None]
+            budget = float(area) * units
             with torch.no_grad():
-                initial = _masks(theta.detach(), row_target, float(area), cfg, [None])
+                if start is not None:
+                    initial = torch.stack([start[0], start[1]], dim=1).detach()
+                else:
+                    initial = _masks(theta.detach(), row_target, float(area), cfg, [None])
             generator = torch.Generator(device="cpu").manual_seed(int(cfg.draw_seed))
             limit = boundary_offset(x_id.shape[-2], x_id.shape[-1], grid_h, grid_w)
             joint = not cfg.independent and cfg.projection == "sinkhorn"
@@ -316,8 +356,7 @@ def allocate_shift(
                 offsets = _offsets(generator, players, limit) if cfg.boundary_shift else None
                 masks = _masks(theta, row_target, float(area), cfg, dual)
                 if cfg.binary_masks:
-                    shape = (units,) if joint else (players, units)
-                    masks = _draw(masks, torch.rand(shape, generator=generator), joint)
+                    masks = _hard_players(masks, budget, joint)
                 loss = _loss(model, xs, y, masks[:, 0], masks[:, 1], grid_h, grid_w, cfg, reference, offsets)
                 loss.backward()
                 opt.step()
@@ -331,11 +370,40 @@ def allocate_shift(
                     player_masks = transport[:, :players]
                     target = row_target
                 robust_mask, shortcut_mask = player_masks[:, 0], player_masks[:, 1]
-                pay_r = robust_payoff(
-                    model, xs, y, robust_mask, grid_h, grid_w, cfg.robust, reference,
-                )
-                pay_s = _shortcut(model, xs, y, shortcut_mask, grid_h, grid_w, cfg, reference)
+                if cfg.binary_masks:
+                    hard = _hard_players(player_masks, budget, joint).detach()
+                    robust_mask, shortcut_mask = hard[:, 0], hard[:, 1]
+                if start is not None and cfg.binary_masks and joint:
+                    pay_r_s = robust_payoff(
+                        model, xs, y, robust_mask, grid_h, grid_w, cfg.robust, reference,
+                    )
+                    pay_s_s = _shortcut(model, xs, y, shortcut_mask, grid_h, grid_w, cfg, reference)
+                    pay_r_a = robust_payoff(
+                        model, xs, y, start[0], grid_h, grid_w, cfg.robust, reference,
+                    )
+                    pay_s_a = _shortcut(model, xs, y, start[1], grid_h, grid_w, cfg, reference)
+                    keep_search = (pay_r_s + pay_s_s) > (pay_r_a + pay_s_a)
+                    robust_mask = torch.where(keep_search[:, None], robust_mask, start[0])
+                    shortcut_mask = torch.where(keep_search[:, None], shortcut_mask, start[1])
+                    pay_r = torch.where(keep_search, pay_r_s, pay_r_a)
+                    pay_s = torch.where(keep_search, pay_s_s, pay_s_a)
+                else:
+                    pay_r = robust_payoff(
+                        model, xs, y, robust_mask, grid_h, grid_w, cfg.robust, reference,
+                    )
+                    pay_s = _shortcut(model, xs, y, shortcut_mask, grid_h, grid_w, cfg, reference)
                 over = mean_overshoot_share(model, xs, y, shortcut_mask, grid_h, grid_w, reference)
+                if cfg.binary_masks:
+                    # Rank the searched cells by the soft plan so a later top-a
+                    # recovers that mask. An assignment that won is returned as
+                    # scored. The stored payoffs stay those of the hard masks.
+                    ranked_r = torch.where(hard[:, 0] > 1e-8, player_masks[:, 0], hard.new_zeros(()))
+                    ranked_s = torch.where(hard[:, 1] > 1e-8, player_masks[:, 1], hard.new_zeros(()))
+                    if start is not None and joint:
+                        robust_mask = torch.where(keep_search[:, None], ranked_r, start[0])
+                        shortcut_mask = torch.where(keep_search[:, None], ranked_s, start[1])
+                    else:
+                        robust_mask, shortcut_mask = ranked_r, ranked_s
         finally:
             for p, flag in zip(model.parameters(), flags):
                 p.requires_grad_(flag)

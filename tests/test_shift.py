@@ -8,6 +8,7 @@ import gzip
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import torch
 import torch.nn as nn
@@ -112,6 +113,27 @@ def test_shift_assign_recovers_robust_and_shortcut_cells_and_keeps_budgets():
     assert torch.allclose(robust.sum(-1), torch.ones(2), atol=1e-6)
     assert torch.allclose(shortcut.sum(-1), torch.ones(2), atol=1e-6)
     assert bool(((robust + shortcut) <= 1.0 + 1e-6).all())
+
+
+def test_search_keeps_the_assignment_unless_the_full_payoff_rises():
+    from cdea.shift import robust_payoff
+
+    model = _Cell().eval()
+    x_id, x_ood = _views()
+    y = model(x_id).argmax(-1)
+    g = shift_cell_drops(model, [x_id, x_ood], y, 4, 4)
+    robust, shortcut = shift_assign(model, [x_id, x_ood], 4, 4, 0.25, g=g)
+    out = allocate_shift(
+        model, [x_id, x_ood], 4, 4, 0.25,
+        ShiftConfig(steps=5, lr=0.2, init="evidence", boundary_shift=False),
+        start=(robust, shortcut),
+    )
+    reference = [log_odds(model(view), y) for view in (x_id, x_ood)]
+    found = robust_payoff(model, [x_id, x_ood], y, out.robust, 4, 4, reference=reference)
+    found = found + transplant_payoff(model, [x_id, x_ood], y, out.shortcut, 4, 4, reference=reference)
+    base = robust_payoff(model, [x_id, x_ood], y, robust, 4, 4, reference=reference)
+    base = base + transplant_payoff(model, [x_id, x_ood], y, shortcut, 4, 4, reference=reference)
+    assert torch.all(found + 1e-5 >= base)
 
 
 def test_marginals_and_chunks():
@@ -258,23 +280,50 @@ def test_random_shift_floor_draws_r_and_s_apart_over_the_whole_sample():
     assert torch.equal(again.robust, maps.robust) and torch.equal(again.shortcut, maps.shortcut)
 
 
-def test_gate_is_ahead_only_when_the_pooled_interval_is_above_zero(capsys):
-    from scripts.gate_shift import gate_verdict, report_gate
+def test_a_claim_is_ahead_only_when_the_pooled_interval_is_above_zero(capsys):
+    from scripts.gate_shift import _status, cell_claim, gate_verdict, report_gate
 
-    def cell(cdea, gap, diff):
-        return {"cdea_shift": {str(i): {"delta_d": str(cdea + (i % 3) * 0.1)} for i in range(20)},
-                "gap_attribution": {str(i): {"delta_d": str(gap)} for i in range(20)},
-                "attribution_difference": {str(i): {"delta_d": str(cdea + (i % 3) * 0.1 - diff)} for i in range(20)}}
+    assert _status(np.zeros(20))["relation"] == "level"
+    assert _status(np.ones(20))["relation"] == "ahead"
+    assert _status(-np.ones(20))["relation"] == "behind"
 
-    loaded = {(d, "resnet50", s, 0.05): cell(1.0, 0.0, 0.0) for d in ("waterbirds", "planted_patch") for s in (0, 1)}
+    def column(value, n=20):
+        return {str(i): {"delta_d": str(value), "tc": str(value)} for i in range(n)}
+
+    def cell(cdea, assign):
+        return {
+            "cdea_shift": column(cdea),
+            "shift_assign": column(assign),
+            "gap_attribution": column(0.0),
+            "attribution_difference": column(0.0),
+        }
+
+    # The search matches the assignment, so the method row stays the assignment.
+    # Beating gap attribution on deletion is not what the verdict checks.
+    loaded = {(d, "resnet50", s, 0.05): cell(1.0, 1.0) for d in ("waterbirds", "planted_patch") for s in (0, 1)}
     verdict = gate_verdict(loaded)
-    assert verdict[("waterbirds", "gap_attribution")]["ahead"]
-    assert verdict[("waterbirds", "gap_attribution")]["n"] == 40
-    # A tie with attribution difference is not ahead, so the gate routes to the evaluation paper.
-    assert not verdict[("planted_patch", "attribution_difference")]["ahead"]
-    assert report_gate(verdict) == "evaluation-paper route"
-    loaded = {k: cell(1.0, 0.0, 0.5) for k in loaded}
-    assert report_gate(gate_verdict(loaded)) == "continue as a method paper"
+    assert verdict["waterbirds"]["framing"] == "assignment"
+    assert verdict["waterbirds"]["tc"]["n"] == 40
+    assert not verdict["waterbirds"]["ahead"]
+    assert report_gate(verdict) == "assignment"
+    one = cell_claim(loaded[("waterbirds", "resnet50", 0, 0.05)])
+    assert one["method"] == "shift_assign"
+    assert one["external"][("tc", "attribution_difference")]["relation"] == "ahead"
+    assert one["external"][("delta_d", "gap_attribution")]["relation"] == "ahead"
+
+    # A loss to gap attribution on deletion does not change a level framing.
+    behind = cell(1.0, 1.0)
+    behind["gap_attribution"] = {str(i): {"delta_d": "5", "tc": "0"} for i in range(20)}
+    assert cell_claim(behind)["framing"] == "assignment"
+    assert cell_claim(behind)["external"][("delta_d", "gap_attribution")]["relation"] == "behind"
+
+    # The search is the headline only when it is ahead on both scores.
+    loaded = {k: cell(2.0, 1.0) for k in loaded}
+    assert report_gate(gate_verdict(loaded)) == "search ahead"
+    mixed = dict(loaded)
+    mixed[("waterbirds", "resnet50", 0, 0.05)] = cell(1.0, 1.0)
+    mixed[("waterbirds", "resnet50", 1, 0.05)] = cell(1.0, 1.0)
+    assert report_gate(gate_verdict(mixed)) == "mixed"
     del loaded[("waterbirds", "resnet50", 1, 0.05)]
     assert report_gate(gate_verdict(loaded)) == "incomplete"
 
