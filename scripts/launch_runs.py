@@ -35,9 +35,10 @@ Phases (val unless noted):
   shift-gate   Shift. Waterbirds and planted-patch, ResNet-50, seeds 0 and 1,
                n = 64, 5%, the gate's four methods. Written to
                results/paper/gate_shift, so shift-val never overwrites it.
-  shift-val    Shift. The 5 shift datasets, both backbones, seed 0, n = 200 / 64,
+  shift-val    Shift. The 5 shift datasets, both backbones, seeds 0-4, n = 200 / 64,
                areas 5/10/25%, every core method, the candidates, and S1-S8
-               without S6 on Waterbirds and planted-patch ResNet-50.
+               without S6 on Waterbirds and planted-patch ResNet-50. Seed 0 is
+               the development read. Seeds 1-4 are the confirmatory read.
 
 Decomposition areas are 2.5, 5 and 10%, under ROAD and blur.
 
@@ -187,8 +188,9 @@ def _phase_cells(phase: str, args) -> list[Cell]:
             for dataset in SHIFT_DATASETS:
                 abl = shift_ablations if dataset in SHIFT_ABLATION_UNITS and backbone == "resnet50" else ()
                 cands = tuple(c for c in SHIFT_CANDIDATES if candidate_applies(c, backbone))
-                out.append(Cell(phase, "shift", dataset, backbone, 0, "val", N_MIN[("contrastive", backbone)],
-                                shift_methods, cells_root, abl, cands, SHIFT_AREAS))
+                for seed in SEEDS:
+                    out.append(Cell(phase, "shift", dataset, backbone, seed, "val", N_MIN[("contrastive", backbone)],
+                                    shift_methods, cells_root, abl, cands, SHIFT_AREAS))
     else:
         raise ValueError(f"unknown phase {phase!r}")
     return out

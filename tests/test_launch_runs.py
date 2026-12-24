@@ -41,7 +41,8 @@ def test_val_phases_match_the_plan(tmp_path):
     assert {c.seed for c in gate} == {0, 1}
 
     shift = by_phase(cells, "shift-val")
-    assert len(shift) == 10
+    assert len(shift) == 50
+    assert {c.seed for c in shift} == {0, 1, 2, 3, 4}
     assert all(c.n == (200 if c.backbone == "resnet50" else 64) for c in shift)
     assert all("S6_precomputed" not in c.ablations for c in shift)
     assert all(bool(c.ablations) == (c.backbone == "resnet50" and c.dataset in ("waterbirds", "planted_patch"))
@@ -144,8 +145,9 @@ def test_a_method_error_fails_the_cell_but_known_gaps_do_not(tmp_path, monkeypat
 def test_skip_drops_the_named_cell_and_rejects_an_unknown_id(tmp_path):
     cells = _cells(tmp_path, "--phases", "shift-gate,shift-val",
                    "--skip", "shift-val__val_shift_stanford_dogs_resnet50_seed0")
-    assert len(cells) == 13
-    assert not any(c.dataset == "stanford_dogs" and c.backbone == "resnet50" for c in cells)
+    assert len(cells) == 53
+    dogs_resnet = [c for c in cells if c.dataset == "stanford_dogs" and c.backbone == "resnet50"]
+    assert {c.seed for c in dogs_resnet} == {1, 2, 3, 4}
     assert any(c.dataset == "stanford_dogs" and c.backbone == "vit_b_16" for c in cells)
     with pytest.raises(SystemExit):
         _cells(tmp_path, "--phases", "shift-val", "--skip", "not-a-cell")
