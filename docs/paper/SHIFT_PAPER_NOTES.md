@@ -2,9 +2,9 @@
 
 These notes are the working source for a 6-page IEEE paper on the shift game. They are not the paper. Result tables in this file are written by `scripts/shift_paper_notes.py` from `shift.csv.gz`. Do not copy a number into the paper by hand. Regenerate the file, then read the number from the regenerated table.
 
-Generated at `2026-12-24 02:06` UTC. Records counted here carry method hash `7594e1bcb2fd4ce0ace5dedcb0cee88fd3e6d8627f7eaf83875548029b115499` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
+Generated at `2026-12-26 01:55` UTC. Records counted here carry method hash `7594e1bcb2fd4ce0ace5dedcb0cee88fd3e6d8627f7eaf83875548029b115499` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–4 are the confirmatory read. This file includes whatever confirmatory cells have finished. It is not a substitute for the unfinished seeds.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read. Seed 4 val was stopped on 2026-12-25 and is not the confirmation.
 
 ## 1. Question
 
@@ -164,7 +164,7 @@ S6 is out. It needs maps from the earlier archived method.
 
 ### 4.4 Splits, seeds, and the gate
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory queue is seeds 1–4 of the val cells, launched 2026-12-14, stamp `7594e1bc` / `38f5d7c0`. Stanford Dogs ResNet-50 seed 0 was not run.
+The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -177,7 +177,7 @@ Ahead means the paired difference has its 95 percent bootstrap interval above 0,
 
 The method row is the search only when F is "search ahead". Otherwise it is the assignment.
 
-On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S, the Wilcoxon over datasets, waits until the confirmatory seeds and the missing Dogs cell are in.
+On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S is the Wilcoxon over the five ResNet-50 datasets, using the confirmatory seeds. It is a consistency check. With five datasets it cannot reject at 0.05.
 
 ### 4.5 Commands
 
@@ -197,13 +197,7 @@ PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --s
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory queue, still the authority on unfinished cells:
-
-```bash
-PYTHONPATH=. python -u scripts/launch_runs.py --phases shift-val --seeds 1,2,3,4 --keep-going
-```
-
-Do not pass `--final`. Do not read the test split.
+The confirmatory val read is seeds 1–3. Do not relaunch seed 4. Do not pass `--final`. Do not read the test split.
 
 ## 5. What is finished
 
@@ -223,7 +217,7 @@ Development val cells, seed 0. Stanford Dogs ResNet-50 seed 0 is absent.
 | colored_mnist | resnet50 | 0 | 200 |
 | colored_mnist | vit_b_16 | 0 | 64 |
 
-Confirmatory val cells, seeds 1–4. A missing seed is a cell that has not finished.
+Confirmatory val cells, seeds 1–3. A missing seed is a cell that has not finished.
 
 | Dataset | Backbone | Seeds finished | n |
 |---|---|---|---|
@@ -231,27 +225,29 @@ Confirmatory val cells, seeds 1–4. A missing seed is a cell that has not finis
 | waterbirds | vit_b_16 | 1, 2, 3 | 64 |
 | imagenet9 | resnet50 | 1, 2, 3 | 200 |
 | imagenet9 | vit_b_16 | 1, 2, 3 | 64 |
-| stanford_dogs | resnet50 | 1, 2 | 200 |
+| stanford_dogs | resnet50 | 1, 2, 3 | 200 |
 | stanford_dogs | vit_b_16 | 1, 2, 3 | 64 |
 | planted_patch | resnet50 | 1, 2, 3 | 200 |
 | planted_patch | vit_b_16 | 1, 2, 3 | 64 |
 | colored_mnist | resnet50 | 1, 2, 3 | 200 |
 | colored_mnist | vit_b_16 | 1, 2, 3 | 64 |
 
-Missing val cells at this stamp:
+Missing development or confirmatory val cells at this stamp:
 
-- waterbirds resnet50 seed 4
-- waterbirds vit_b_16 seed 4
-- imagenet9 resnet50 seed 4
-- imagenet9 vit_b_16 seed 4
 - stanford_dogs resnet50 seed 0
-- stanford_dogs resnet50 seed 3
-- stanford_dogs resnet50 seed 4
-- stanford_dogs vit_b_16 seed 4
-- planted_patch resnet50 seed 4
-- planted_patch vit_b_16 seed 4
-- colored_mnist resnet50 seed 4
-- colored_mnist vit_b_16 seed 4
+
+Seed 4 val, stopped 2026-12-25:
+
+- waterbirds resnet50 seed 4 finished and is not the confirmation
+- waterbirds vit_b_16 seed 4 finished and is not the confirmation
+- imagenet9 resnet50 seed 4 left out
+- imagenet9 vit_b_16 seed 4 finished and is not the confirmation
+- stanford_dogs resnet50 seed 4 left out
+- stanford_dogs vit_b_16 seed 4 left out
+- planted_patch resnet50 seed 4 finished and is not the confirmation
+- planted_patch vit_b_16 seed 4 finished and is not the confirmation
+- colored_mnist resnet50 seed 4 left out
+- colored_mnist vit_b_16 seed 4 finished and is not the confirmation
 
 ## 6. Confirmatory claims, one cell at a time
 
@@ -277,6 +273,7 @@ The plan's val claim unit is one cell: one dataset, one backbone, one seed. Imag
 | imagenet9 | vit_b_16 | 3 | mixed | shift_assign | +0.37 [+0.07, +0.81] n=64  ahead | +0.14 [-0.12, +0.52] n=64  level | +1.57 [+0.82, +2.35] n=64  ahead | +0.95 [+0.38, +1.54] n=64  ahead | -0.31 [-1.00, +0.32] n=64  level |
 | stanford_dogs | resnet50 | 1 | assignment | shift_assign | +0.02 [-0.00, +0.04] n=200  level | -0.03 [-0.07, +0.00] n=200  level | +0.44 [+0.38, +0.49] n=200  ahead | +0.30 [+0.25, +0.35] n=200  ahead | +0.06 [+0.00, +0.12] n=200  ahead |
 | stanford_dogs | resnet50 | 2 | assignment | shift_assign | -0.01 [-0.03, +0.01] n=200  level | -0.01 [-0.04, +0.01] n=200  level | +0.44 [+0.38, +0.50] n=200  ahead | +0.26 [+0.21, +0.32] n=200  ahead | +0.05 [-0.01, +0.12] n=200  level |
+| stanford_dogs | resnet50 | 3 | assignment | shift_assign | -0.01 [-0.03, +0.02] n=200  level | -0.00 [-0.03, +0.03] n=200  level | +0.45 [+0.39, +0.53] n=200  ahead | +0.31 [+0.25, +0.37] n=200  ahead | +0.04 [-0.02, +0.11] n=200  level |
 | stanford_dogs | vit_b_16 | 1 | assignment | shift_assign | -0.01 [-0.04, +0.02] n=64  level | -0.01 [-0.03, +0.02] n=64  level | +0.32 [+0.22, +0.44] n=64  ahead | -0.05 [-0.17, +0.05] n=64  level | -0.15 [-0.30, -0.02] n=64  behind |
 | stanford_dogs | vit_b_16 | 2 | assignment | shift_assign | -0.01 [-0.08, +0.05] n=64  level | -0.03 [-0.10, +0.03] n=64  level | +0.55 [+0.36, +0.74] n=64  ahead | +0.07 [-0.04, +0.20] n=64  level | -0.14 [-0.36, +0.07] n=64  level |
 | stanford_dogs | vit_b_16 | 3 | assignment | shift_assign | -0.02 [-0.05, +0.02] n=64  level | -0.04 [-0.09, +0.00] n=64  level | +0.34 [+0.24, +0.47] n=64  ahead | +0.12 [+0.04, +0.19] n=64  ahead | -0.10 [-0.21, +0.00] n=64  level |
@@ -293,11 +290,11 @@ The plan's val claim unit is one cell: one dataset, one backbone, one seed. Imag
 | colored_mnist | vit_b_16 | 2 | mixed | shift_assign | +0.04 [+0.01, +0.08] n=64  ahead | -0.06 [-0.16, +0.01] n=64  level | +0.48 [+0.21, +0.87] n=64  ahead | -0.13 [-0.24, -0.01] n=64  behind | +0.35 [-0.01, +0.71] n=64  level |
 | colored_mnist | vit_b_16 | 3 | mixed | shift_assign | +0.11 [+0.06, +0.18] n=64  ahead | -0.07 [-0.15, +0.01] n=64  level | +0.75 [+0.48, +1.09] n=64  ahead | -0.08 [-0.37, +0.26] n=64  level | +0.01 [-0.25, +0.24] n=64  level |
 
-## 7. Confirmatory claims, finished seeds pooled
+## 7. Confirmatory claims, seeds 1–3 pooled
 
-This pool is the summary to use while the queue is unfinished. The seed list in each row is the finished subset. A group that is missing seed 4 is not the full confirmation.
+This pool is the confirmatory val summary. Seeds 1–3 are complete on every dataset and backbone.
 
-### Seeds 1–4, finished subset, area 5 percent
+### Seeds 1–3 pooled, area 5 percent
 
 Images are paired by index and concatenated across the seeds named in the row. This pool is a summary of the finished seeds. The plan's val claim unit remains the single cell.
 
@@ -307,7 +304,7 @@ Images are paired by index and concatenated across the seeds named in the row. T
 | waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.18 [+0.10, +0.28] n=192  ahead | +0.02 [-0.05, +0.09] n=192  level |
 | imagenet9 | resnet50 | 1,2,3 | mixed | shift_assign | +0.12 [+0.05, +0.18] n=600  ahead | -0.11 [-0.20, -0.01] n=600  behind |
 | imagenet9 | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.33 [+0.15, +0.54] n=192  ahead | +0.03 [-0.08, +0.17] n=192  level |
-| stanford_dogs | resnet50 | 1,2 | mixed | shift_assign | +0.00 [-0.01, +0.02] n=400  level | -0.02 [-0.05, -0.00] n=400  behind |
+| stanford_dogs | resnet50 | 1,2,3 | assignment | shift_assign | -0.00 [-0.01, +0.01] n=600  level | -0.02 [-0.03, +0.00] n=600  level |
 | stanford_dogs | vit_b_16 | 1,2,3 | assignment | shift_assign | -0.01 [-0.04, +0.01] n=192  level | -0.03 [-0.06, +0.00] n=192  level |
 | planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.07 [-0.02, +0.15] n=600  level | +0.08 [+0.01, +0.14] n=600  ahead |
 | planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.06 [+1.49, +2.63] n=192  ahead | +4.80 [+3.77, +5.75] n=192  ahead |
@@ -320,7 +317,7 @@ Images are paired by index and concatenated across the seeds named in the row. T
 | waterbirds | vit_b_16 | shift_assign | +2.04 [+1.74, +2.34] n=192  ahead | +0.70 [+0.52, +0.89] n=192  ahead | +1.11 [+0.78, +1.44] n=192  ahead | +0.01 [-0.21, +0.23] n=192  level | +1.18 [+0.97, +1.40] n=192  ahead | +0.33 [+0.18, +0.48] n=192  ahead |
 | imagenet9 | resnet50 | shift_assign | +1.91 [+1.74, +2.09] n=600  ahead | +1.33 [+1.18, +1.48] n=600  ahead | +0.45 [+0.24, +0.66] n=600  ahead | +0.17 [-0.03, +0.37] n=600  level | +1.07 [+0.85, +1.28] n=600  ahead | +0.69 [+0.48, +0.91] n=600  ahead |
 | imagenet9 | vit_b_16 | shift_assign | +1.36 [+0.94, +1.77] n=192  ahead | +0.73 [+0.41, +1.04] n=192  ahead | +1.63 [+1.18, +2.10] n=192  ahead | +0.02 [-0.36, +0.36] n=192  level | +1.41 [+0.99, +1.86] n=192  ahead | +0.66 [+0.39, +0.92] n=192  ahead |
-| stanford_dogs | resnet50 | shift_assign | +0.44 [+0.40, +0.48] n=400  ahead | +0.28 [+0.24, +0.32] n=400  ahead | +0.15 [+0.08, +0.22] n=400  ahead | +0.06 [+0.01, +0.10] n=400  ahead | +1.03 [+0.77, +1.29] n=400  ahead | +0.53 [+0.28, +0.78] n=400  ahead |
+| stanford_dogs | resnet50 | shift_assign | +0.44 [+0.41, +0.48] n=600  ahead | +0.29 [+0.26, +0.32] n=600  ahead | +0.17 [+0.11, +0.23] n=600  ahead | +0.05 [+0.02, +0.09] n=600  ahead | +1.05 [+0.83, +1.27] n=600  ahead | +0.53 [+0.34, +0.72] n=600  ahead |
 | stanford_dogs | vit_b_16 | shift_assign | +0.40 [+0.32, +0.49] n=192  ahead | +0.05 [-0.01, +0.10] n=192  level | +0.22 [+0.07, +0.38] n=192  ahead | -0.13 [-0.23, -0.04] n=192  behind | +1.19 [+0.82, +1.57] n=192  ahead | +0.72 [+0.45, +1.02] n=192  ahead |
 | planted_patch | resnet50 | shift_assign | +4.04 [+3.61, +4.50] n=600  ahead | +0.41 [+0.25, +0.58] n=600  ahead | +0.78 [+0.52, +1.05] n=600  ahead | -0.36 [-0.49, -0.23] n=600  behind | +0.03 [+0.02, +0.05] n=600  ahead | +0.00 [-0.01, +0.02] n=600  level |
 | planted_patch | vit_b_16 | cdea_shift | +3.78 [+3.03, +4.55] n=192  ahead | +4.84 [+4.07, +5.59] n=192  ahead | +5.27 [+3.93, +6.62] n=192  ahead | +1.40 [+0.23, +2.56] n=192  ahead | +0.45 [+0.28, +0.66] n=192  ahead | +0.07 [+0.02, +0.12] n=192  ahead |
@@ -331,6 +328,18 @@ Planted-patch mass of the method row. The interval is SPC against 0.
 
 - resnet50, seeds 1,2,3, shift_assign: +0.39 [+0.38, +0.39] n=600  ahead
 - vit_b_16, seeds 1,2,3, cdea_shift: +0.15 [+0.13, +0.17] n=192  ahead
+
+## 7b. Family S, ResNet-50, seeds 1–3
+
+Family S averages the paired transplant difference over seeds 1–3 inside each ResNet-50 dataset, then applies the two-sided Wilcoxon signed-rank test across the five datasets. With five datasets the smallest two-sided p is 0.0625, so this check cannot reject at 0.05. It does not gate claim T.
+
+| Comparison | Wins | Median difference | Wilcoxon p | n |
+|---|---|---|---|---|
+| method row TC − attribution_difference | 5/5 | 1.84 | 0.0625 | 5 |
+| method row TC − gap_attribution | 5/5 | 0.41 | 0.0625 | 5 |
+
+Dataset means against attribution_difference: waterbirds 1.84, imagenet9 1.91, stanford_dogs 0.44, planted_patch 4.04, colored_mnist 0.77.
+Dataset means against gap_attribution: waterbirds 1.01, imagenet9 1.33, stanford_dogs 0.29, planted_patch 0.41, colored_mnist 0.12.
 
 ## 8. Development claims
 
@@ -441,13 +450,13 @@ Means at area 0.05. Each entry is the mean over the pooled images of the finishe
 | imagenet9 | vit_b_16 | spray | 0.07 | -0.00 | 0.29 | -0.15 | -0.36 | n/a | 0.09 |
 | imagenet9 | vit_b_16 | extremal_shift | 0.22 | -0.03 | 0.73 | -1.45 | -0.32 | n/a | 2.05 |
 | imagenet9 | vit_b_16 | random_floor | 0.16 | 0.02 | 0.10 | -0.51 | -0.27 | n/a | 0.15 |
-| stanford_dogs | resnet50 | shift_assign | 0.49 | 0.19 | 3.67 | 3.22 | -0.07 | n/a | 4.16 |
-| stanford_dogs | resnet50 | cdea_shift | 0.50 | 0.17 | 3.81 | 3.35 | -0.10 | n/a | 4.25 |
-| stanford_dogs | resnet50 | gap_attribution | 0.22 | 0.13 | 3.15 | 2.65 | -0.20 | n/a | 3.47 |
-| stanford_dogs | resnet50 | attribution_difference | 0.06 | 0.04 | 2.65 | 2.17 | -1.24 | n/a | 1.90 |
-| stanford_dogs | resnet50 | spray | 0.01 | -0.03 | 0.03 | -0.24 | -0.57 | n/a | -0.16 |
-| stanford_dogs | resnet50 | extremal_shift | 0.01 | -0.02 | 2.07 | 1.60 | -0.70 | n/a | 1.95 |
-| stanford_dogs | resnet50 | random_floor | 0.06 | -0.01 | -0.01 | -0.28 | -0.34 | n/a | 0.03 |
+| stanford_dogs | resnet50 | shift_assign | 0.50 | 0.19 | 3.71 | 3.25 | -0.05 | n/a | 4.24 |
+| stanford_dogs | resnet50 | cdea_shift | 0.50 | 0.18 | 3.84 | 3.38 | -0.08 | n/a | 4.32 |
+| stanford_dogs | resnet50 | gap_attribution | 0.21 | 0.14 | 3.18 | 2.70 | -0.18 | n/a | 3.56 |
+| stanford_dogs | resnet50 | attribution_difference | 0.06 | 0.02 | 2.67 | 2.21 | -1.33 | n/a | 1.87 |
+| stanford_dogs | resnet50 | spray | 0.01 | -0.04 | 0.13 | -0.15 | -0.57 | n/a | -0.07 |
+| stanford_dogs | resnet50 | extremal_shift | 0.01 | -0.02 | 2.10 | 1.63 | -0.73 | n/a | 1.94 |
+| stanford_dogs | resnet50 | random_floor | 0.06 | -0.01 | -0.04 | -0.31 | -0.34 | n/a | -0.02 |
 | stanford_dogs | vit_b_16 | shift_assign | 0.52 | 0.23 | 2.99 | 2.30 | 0.09 | n/a | 3.52 |
 | stanford_dogs | vit_b_16 | cdea_shift | 0.50 | 0.21 | 3.18 | 2.49 | 0.06 | n/a | 3.69 |
 | stanford_dogs | vit_b_16 | gap_attribution | 0.47 | 0.37 | 2.27 | 1.67 | 0.24 | n/a | 3.25 |
@@ -566,7 +575,7 @@ Areas 10 and 25 percent are reported. They are not a repair of the 5 percent com
 | waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.28 [+0.19, +0.39] n=192  ahead | -0.05 [-0.16, +0.06] n=192  level | +1.98 [+1.60, +2.35] n=192  ahead | +0.04 [-0.23, +0.30] n=192  level |
 | imagenet9 | resnet50 | 1,2,3 | mixed | shift_assign | +0.41 [+0.31, +0.52] n=600  ahead | -0.03 [-0.14, +0.09] n=600  level | +1.37 [+1.15, +1.59] n=600  ahead | +0.05 [-0.16, +0.29] n=600  level |
 | imagenet9 | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.51 [+0.30, +0.73] n=192  ahead | +0.02 [-0.20, +0.24] n=192  level | +1.24 [+0.81, +1.70] n=192  ahead | +0.05 [-0.39, +0.47] n=192  level |
-| stanford_dogs | resnet50 | 1,2 | mixed | shift_assign | +0.06 [+0.04, +0.09] n=400  ahead | -0.02 [-0.05, +0.02] n=400  level | +0.37 [+0.31, +0.42] n=400  ahead | +0.06 [+0.00, +0.12] n=400  ahead |
+| stanford_dogs | resnet50 | 1,2,3 | mixed | shift_assign | +0.06 [+0.04, +0.08] n=600  ahead | -0.01 [-0.04, +0.01] n=600  level | +0.37 [+0.32, +0.41] n=600  ahead | +0.07 [+0.02, +0.12] n=600  ahead |
 | stanford_dogs | vit_b_16 | 1,2,3 | assignment | shift_assign | +0.04 [-0.01, +0.09] n=192  level | -0.02 [-0.06, +0.01] n=192  level | +0.32 [+0.21, +0.42] n=192  ahead | -0.16 [-0.25, -0.06] n=192  behind |
 | planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.08 [+0.04, +0.12] n=600  ahead | -0.02 [-0.10, +0.06] n=600  level | +0.61 [+0.45, +0.79] n=600  ahead | +0.80 [+0.67, +0.94] n=600  ahead |
 | planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.13 [+1.54, +2.74] n=192  ahead | +5.64 [+4.57, +6.66] n=192  ahead | +0.66 [+0.22, +1.14] n=192  ahead | +4.49 [+3.43, +5.49] n=192  ahead |
@@ -581,7 +590,7 @@ Areas 10 and 25 percent are reported. They are not a repair of the 5 percent com
 | waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.40 [+0.27, +0.55] n=192  ahead | -0.03 [-0.20, +0.14] n=192  level | +1.13 [+0.74, +1.54] n=192  ahead | -0.02 [-0.30, +0.27] n=192  level |
 | imagenet9 | resnet50 | 1,2,3 | search ahead | cdea_shift | +0.79 [+0.65, +0.93] n=600  ahead | +0.15 [+0.01, +0.28] n=600  ahead | +1.17 [+0.98, +1.36] n=600  ahead | +0.45 [+0.19, +0.69] n=600  ahead |
 | imagenet9 | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +0.77 [+0.52, +1.03] n=192  ahead | +0.42 [+0.13, +0.72] n=192  ahead | +1.26 [+0.85, +1.70] n=192  ahead | +0.57 [-0.02, +1.15] n=192  level |
-| stanford_dogs | resnet50 | 1,2 | mixed | shift_assign | +0.11 [+0.08, +0.14] n=400  ahead | -0.03 [-0.06, +0.01] n=400  level | +0.22 [+0.16, +0.28] n=400  ahead | +0.10 [+0.03, +0.17] n=400  ahead |
+| stanford_dogs | resnet50 | 1,2,3 | mixed | shift_assign | +0.09 [+0.07, +0.12] n=600  ahead | -0.02 [-0.05, +0.02] n=600  level | +0.23 [+0.18, +0.28] n=600  ahead | +0.10 [+0.04, +0.16] n=600  ahead |
 | stanford_dogs | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.11 [+0.05, +0.19] n=192  ahead | -0.04 [-0.11, +0.02] n=192  level | -0.05 [-0.18, +0.06] n=192  level | -0.23 [-0.37, -0.09] n=192  behind |
 | planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.12 [+0.06, +0.18] n=600  ahead | +0.05 [-0.05, +0.13] n=600  level | -0.04 [-0.13, +0.07] n=600  level | +0.04 [-0.09, +0.17] n=600  level |
 | planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.14 [+1.55, +2.75] n=192  ahead | +5.86 [+4.75, +6.93] n=192  ahead | -0.20 [-0.49, +0.09] n=192  level | +3.92 [+2.87, +4.97] n=192  ahead |
@@ -642,7 +651,7 @@ Confirmatory seeds:
 | waterbirds | vit_b_16 | 1,2,3 | 0.75 | 0.21 |
 | imagenet9 | resnet50 | 1,2,3 | 0.61 | 0.38 |
 | imagenet9 | vit_b_16 | 1,2,3 | 0.64 | 0.54 |
-| stanford_dogs | resnet50 | 1,2 | 0.56 | 0.72 |
+| stanford_dogs | resnet50 | 1,2,3 | 0.57 | 0.63 |
 | stanford_dogs | vit_b_16 | 1,2,3 | 0.75 | 0.26 |
 | planted_patch | resnet50 | 1,2,3 | 0.66 | 0.01 |
 | planted_patch | vit_b_16 | 1,2,3 | 0.45 | 0.05 |
@@ -671,7 +680,7 @@ Construction masses of the method row at area 5%. A transplant that copies the b
 |---|---|---|---|---|---|---|
 | waterbirds | resnet50 | 1,2,3 | shift_assign | 0.93 | 0.56 | 0.87 |
 | waterbirds | vit_b_16 | 1,2,3 | shift_assign | 0.90 | 0.47 | 0.87 |
-| stanford_dogs | resnet50 | 1,2 | shift_assign | 0.68 | 0.91 | 0.45 |
+| stanford_dogs | resnet50 | 1,2,3 | shift_assign | 0.68 | 0.91 | 0.45 |
 | stanford_dogs | vit_b_16 | 1,2,3 | shift_assign | 0.72 | 0.86 | 0.42 |
 | planted_patch | resnet50 | 1,2,3 | shift_assign | 0.40 | 0.99 | 0.04 |
 | planted_patch | vit_b_16 | 1,2,3 | cdea_shift | 0.62 | 0.97 | 0.04 |
@@ -710,12 +719,12 @@ Mean seconds per image at area 5%, pooled over the finished seeds. The cell reco
 | imagenet9 | vit_b_16 | spray | 0.49 | 0.00 | 0.00 |
 | imagenet9 | vit_b_16 | extremal_shift | 96.91 | 0.00 | 0.00 |
 | imagenet9 | vit_b_16 | random_floor | 0.49 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | shift_assign | 3.28 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | cdea_shift | 7.83 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | gap_attribution | 9.48 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | attribution_difference | 8.31 | 0.00 | 0.04 |
-| stanford_dogs | resnet50 | spray | 0.58 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | extremal_shift | 96.71 | 0.00 | 0.00 |
+| stanford_dogs | resnet50 | shift_assign | 3.27 | 0.00 | 0.00 |
+| stanford_dogs | resnet50 | cdea_shift | 7.89 | 0.00 | 0.00 |
+| stanford_dogs | resnet50 | gap_attribution | 9.41 | 0.00 | 0.00 |
+| stanford_dogs | resnet50 | attribution_difference | 8.39 | 0.00 | 0.03 |
+| stanford_dogs | resnet50 | spray | 0.57 | 0.00 | 0.00 |
+| stanford_dogs | resnet50 | extremal_shift | 97.34 | 0.00 | 0.00 |
 | stanford_dogs | resnet50 | random_floor | 0.63 | 0.00 | 0.00 |
 | stanford_dogs | vit_b_16 | shift_assign | 5.57 | 0.00 | 0.00 |
 | stanford_dogs | vit_b_16 | cdea_shift | 15.02 | 0.00 | 0.00 |
@@ -765,7 +774,7 @@ Accuracy is the share of scored val images whose predicted class matches the lab
 | waterbirds | vit_b_16 | 1,2,3 | 0.922 | 192 |
 | imagenet9 | resnet50 | 1,2,3 | 0.943 | 600 |
 | imagenet9 | vit_b_16 | 1,2,3 | 0.953 | 192 |
-| stanford_dogs | resnet50 | 1,2 | 0.858 | 400 |
+| stanford_dogs | resnet50 | 1,2,3 | 0.863 | 600 |
 | stanford_dogs | vit_b_16 | 1,2,3 | 0.885 | 192 |
 | planted_patch | resnet50 | 1,2,3 | 1.000 | 600 |
 | planted_patch | vit_b_16 | 1,2,3 | 1.000 | 192 |
@@ -812,6 +821,7 @@ D2 and D4 are gates on `cdea_shift`. D2 passes when the mean soft-minus-hard pay
 | imagenet9 | vit_b_16 | 3 | -0.000 | +0.025 | pass | +0.795 | pass |
 | stanford_dogs | resnet50 | 1 | +0.003 | +0.000 | pass | +0.137 | pass |
 | stanford_dogs | resnet50 | 2 | -0.002 | -0.001 | pass | +0.111 | pass |
+| stanford_dogs | resnet50 | 3 | -0.000 | +0.000 | pass | +0.102 | pass |
 | stanford_dogs | vit_b_16 | 1 | -0.000 | +0.000 | pass | +0.056 | pass |
 | stanford_dogs | vit_b_16 | 2 | +0.000 | -0.000 | pass | +0.122 | pass |
 | stanford_dogs | vit_b_16 | 3 | +0.000 | +0.000 | pass | +0.175 | pass |
@@ -865,7 +875,7 @@ Method row minus `random_floor` at area 5 percent, finished confirmatory seeds p
 | waterbirds | vit_b_16 | 1,2,3 | shift_assign | +2.00 [+1.67, +2.33] n=192  ahead | +1.05 [+0.81, +1.31] n=192  ahead |
 | imagenet9 | resnet50 | 1,2,3 | shift_assign | +2.36 [+2.18, +2.56] n=600  ahead | +1.24 [+1.03, +1.47] n=600  ahead |
 | imagenet9 | vit_b_16 | 1,2,3 | shift_assign | +1.63 [+1.19, +2.07] n=192  ahead | +0.87 [+0.56, +1.19] n=192  ahead |
-| stanford_dogs | resnet50 | 1,2 | shift_assign | +0.44 [+0.39, +0.48] n=400  ahead | +0.20 [+0.14, +0.26] n=400  ahead |
+| stanford_dogs | resnet50 | 1,2,3 | shift_assign | +0.44 [+0.40, +0.48] n=600  ahead | +0.21 [+0.16, +0.25] n=600  ahead |
 | stanford_dogs | vit_b_16 | 1,2,3 | shift_assign | +0.48 [+0.39, +0.58] n=192  ahead | +0.24 [+0.14, +0.35] n=192  ahead |
 | planted_patch | resnet50 | 1,2,3 | shift_assign | +20.85 [+20.19, +21.55] n=600  ahead | +21.92 [+21.30, +22.55] n=600  ahead |
 | planted_patch | vit_b_16 | 1,2,3 | cdea_shift | +16.70 [+16.05, +17.30] n=192  ahead | +12.05 [+11.11, +12.91] n=192  ahead |
@@ -916,14 +926,14 @@ Planted-patch `SPC@5%` of every core method. The claim reports the method row. T
 
 ## 21. What the finished confirmatory cells say
 
-Finished confirmatory cells: 29. The search is the headline on 3 of those cells: planted_patch vit_b_16 seed 1, planted_patch vit_b_16 seed 2, planted_patch vit_b_16 seed 3.
+Finished confirmatory cells: 30. The search is the headline on 3 of those cells: planted_patch vit_b_16 seed 1, planted_patch vit_b_16 seed 2, planted_patch vit_b_16 seed 3.
 Pooled over the finished confirmatory seeds of each group, the search is the headline on 1 of 10 dataset-backbone groups: planted_patch vit_b_16 (seeds 1,2,3).
 On the pooled confirmatory groups the assignment stays the method row on: waterbirds resnet50, waterbirds vit_b_16, imagenet9 resnet50, imagenet9 vit_b_16, stanford_dogs resnet50, stanford_dogs vit_b_16, planted_patch resnet50, colored_mnist resnet50, colored_mnist vit_b_16.
-The transplant claim, method-row TC minus attribution difference ahead of 0, holds on 29 of 29 finished confirmatory cells.
+The transplant claim, method-row TC minus attribution difference ahead of 0, holds on 30 of 30 finished confirmatory cells.
 The deletion reading against gap attribution is behind on: waterbirds resnet50 seed 2, stanford_dogs vit_b_16 seed 1, planted_patch resnet50 seed 1, planted_patch resnet50 seed 2, planted_patch resnet50 seed 3, colored_mnist resnet50 seed 1. The plan reports that comparison. A loss there leaves F and T unchanged.
 Against the random floor on TC, the method row is ahead on every finished confirmatory group.
 Against the random floor on ΔD, the method row is not ahead on: colored_mnist resnet50 (level).
-These confirmatory cells are absent from the tables: waterbirds resnet50 seed 4; waterbirds vit_b_16 seed 4; imagenet9 resnet50 seed 4; imagenet9 vit_b_16 seed 4; stanford_dogs resnet50 seed 3; stanford_dogs resnet50 seed 4; stanford_dogs vit_b_16 seed 4; planted_patch resnet50 seed 4; planted_patch vit_b_16 seed 4; colored_mnist resnet50 seed 4; colored_mnist vit_b_16 seed 4.
+Confirmatory seeds 1–3 are complete on every dataset and backbone.
 Stanford Dogs ResNet-50 seed 0 is absent from the development read.
 
 ## 22. How to use this in the 6-page paper
@@ -937,7 +947,7 @@ A 6-page IEEE shape that fits the claims:
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
 4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
 5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. The test split is unread. The plan is not frozen.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. The test split is unread. The plan is not frozen.
 
 Claim only what the finished cells support. The search is the method on a group only when that group's framing is "search ahead". ΔD against gap attribution is the deletion reading. The test split is unread. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
 
@@ -964,11 +974,11 @@ Do not make:
 - A win on ΔD against gap attribution as a paper claim.
 - The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
 - The seed-0 planted-patch ResNet-50 search headline as a confirmation.
-- A result from seed 4, Dogs ResNet-50 seed 3, or Dogs ResNet-50 seed 0, until those cells are in the regenerated tables.
+- A result from seed 4 val, or from Dogs ResNet-50 seed 0.
 - A test-split result.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S, until the confirmatory seeds and the missing Dogs cell are in.
+- Family S as a rejection test. With five datasets it cannot reject at 0.05.
 
 ## 24. Still needed for the paper text
 
@@ -981,10 +991,10 @@ The notes now hold the method, the protocol, and the result tables. The draft st
 
 ## 25. Still open
 
-- The confirmatory queue is the authority on which seeds are finished. The inventory in section 5 is the record at the time this file was written.
+- Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
 - Stanford Dogs ResNet-50 seed 0 is absent.
-- Family S, the Wilcoxon over datasets, waits until the confirmatory seeds and the missing Dogs cell are in.
-- The test split stays locked until the plan is frozen.
+- Seed 4 val was stopped and is not the confirmation.
+- The test split stays locked until the plan is frozen. The user has not signed off the freeze.
 
 Regenerate:
 

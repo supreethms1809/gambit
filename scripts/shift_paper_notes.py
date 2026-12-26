@@ -20,6 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from analysis.stats import wilcoxon_signed_rank  # noqa: E402
 from scripts.gate_shift import (  # noqa: E402
     _fmt_status,
     _paired,
@@ -47,6 +48,7 @@ CORE = (
     "extremal_shift",
     "random_floor",
 )
+CONFIRM_SEEDS = range(1, 4)
 ABLATIONS = (
     "cdea_shift:S1_deletion",
     "cdea_shift:S2_independent",
@@ -161,6 +163,10 @@ def inventory(root: Path, seeds: range) -> list[str]:
         for backbone in BACKBONES:
             done = finished_seeds(root, dataset, backbone, seeds)
             n = 200 if backbone == "resnet50" else 64
+            if done:
+                meta = summary_of(root, dataset, backbone, done[0])
+                if meta is not None and meta.get("n") is not None:
+                    n = int(meta["n"])
             label = ", ".join(str(s) for s in done) if done else "none"
             lines.append(f"| {dataset} | {backbone} | {label} | {n} |")
     return lines
@@ -518,7 +524,7 @@ def reading(loaded, root: Path) -> list[str]:
     per_seed = []
     for dataset in DATASETS:
         for backbone in BACKBONES:
-            for seed in finished_seeds(root, dataset, backbone, range(1, 5)):
+            for seed in finished_seeds(root, dataset, backbone, CONFIRM_SEEDS):
                 per_seed.append((dataset, backbone, seed, claim_block(loaded, dataset, backbone, [seed])))
     search_cells = [f"{d} {b} seed {s}" for d, b, s, block in per_seed if block["framing"] == "search ahead"]
     t_hold = []
@@ -538,7 +544,7 @@ def reading(loaded, root: Path) -> list[str]:
     groups = []
     for dataset in DATASETS:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, range(1, 5))
+            done = finished_seeds(root, dataset, backbone, CONFIRM_SEEDS)
             if done:
                 groups.append((dataset, backbone, done, claim_block(loaded, dataset, backbone, done)))
     search_groups = [f"{d} {b} (seeds {','.join(map(str, done))})"
@@ -595,11 +601,13 @@ def reading(loaded, root: Path) -> list[str]:
         + (", ".join(floor_dd_fail) if floor_dd_fail else "none of the finished confirmatory groups")
         + "."
     )
-    missing = missing_cells(root, range(1, 5))
+    missing = missing_cells(root, CONFIRM_SEEDS)
     if missing:
         lines.append(
             "These confirmatory cells are absent from the tables: " + "; ".join(missing) + "."
         )
+    else:
+        lines.append("Confirmatory seeds 1–3 are complete on every dataset and backbone.")
     if summary_of(root, "stanford_dogs", "resnet50", 0) is None:
         lines.append("Stanford Dogs ResNet-50 seed 0 is absent from the development read.")
     return lines
@@ -632,7 +640,7 @@ These notes are the working source for a 6-page IEEE paper on the shift game. Th
 
 Generated at `{generated}` UTC. {stamp_line()}
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–4 are the confirmatory read. This file includes whatever confirmatory cells have finished. It is not a substitute for the unfinished seeds.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read. Seed 4 val was stopped on 2026-12-25 and is not the confirmation.
 
 ## 1. Question
 
@@ -792,7 +800,7 @@ S6 is out. It needs maps from the earlier archived method.
 
 ### 4.4 Splits, seeds, and the gate
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory queue is seeds 1–4 of the val cells, launched 2026-12-14, stamp `7594e1bc` / `38f5d7c0`. Stanford Dogs ResNet-50 seed 0 was not run.
+The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -805,7 +813,7 @@ Ahead means the paired difference has its 95 percent bootstrap interval above 0,
 
 The method row is the search only when F is "search ahead". Otherwise it is the assignment.
 
-On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S, the Wilcoxon over datasets, waits until the confirmatory seeds and the missing Dogs cell are in.
+On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S is the Wilcoxon over the five ResNet-50 datasets, using the confirmatory seeds. It is a consistency check. With five datasets it cannot reject at 0.05.
 
 ### 4.5 Commands
 
@@ -825,17 +833,72 @@ PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --s
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory queue, still the authority on unfinished cells:
-
-```bash
-PYTHONPATH=. python -u scripts/launch_runs.py --phases shift-val --seeds 1,2,3,4 --keep-going
-```
-
-Do not pass `--final`. Do not read the test split.
+The confirmatory val read is seeds 1–3. Do not relaunch seed 4. Do not pass `--final`. Do not read the test split.
 
 ## 5. What is finished
 
 """
+
+
+def mean_pair(loaded, dataset, backbone, seeds, left, right, metric, area=AREA) -> float | None:
+    parts = []
+    for seed in seeds:
+        methods = loaded.get((dataset, backbone, seed, area), {})
+        if left not in methods or right not in methods:
+            return None
+        diff = _paired(methods[left], methods[right], metric)
+        if diff.size == 0:
+            return None
+        parts.append(diff)
+    if not parts:
+        return None
+    return float(np.mean(np.concatenate(parts)))
+
+
+def family_s_table(loaded, root: Path) -> list[str]:
+    """Family S: Wilcoxon over the five ResNet-50 datasets, confirmatory seeds."""
+    lines = [
+        "Family S averages the paired transplant difference over seeds 1–3 inside each ResNet-50 dataset, "
+        "then applies the two-sided Wilcoxon signed-rank test across the five datasets. "
+        "With five datasets the smallest two-sided p is 0.0625, so this check cannot reject at 0.05. "
+        "It does not gate claim T.",
+        "",
+        "| Comparison | Wins | Median difference | Wilcoxon p | n |",
+        "|---|---|---|---|---|",
+    ]
+    means = []
+    for other in ("attribution_difference", "gap_attribution"):
+        diffs = []
+        labels = []
+        for dataset in DATASETS:
+            done = finished_seeds(root, dataset, "resnet50", CONFIRM_SEEDS)
+            if list(done) != list(CONFIRM_SEEDS):
+                return [
+                    "Family S is incomplete. A ResNet-50 confirmatory seed is missing.",
+                ]
+            block = claim_block(loaded, dataset, "resnet50", done)
+            method = block["method"]
+            if method is None:
+                return ["Family S is incomplete. A method row is missing."]
+            value = mean_pair(loaded, dataset, "resnet50", done, method, other, "tc")
+            if value is None:
+                return ["Family S is incomplete. A transplant comparison is missing."]
+            diffs.append(value)
+            labels.append(dataset)
+        wins = sum(1 for value in diffs if value > 0)
+        test = wilcoxon_signed_rank(diffs)
+        median = float(np.median(diffs))
+        lines.append(
+            f"| method row TC − {other} | {wins}/5 | {median:.2f} | {test['p']:.4f} | {int(test['n'])} |"
+        )
+        means.append(
+            f"Dataset means against {other}: "
+            + ", ".join(f"{name} {value:.2f}" for name, value in zip(labels, diffs))
+            + "."
+        )
+    lines.append("")
+    lines.extend(means)
+    return lines
 
 
 def main() -> None:
@@ -845,25 +908,35 @@ def main() -> None:
     parts = [prose(generated)]
     parts.append("Development val cells, seed 0. Stanford Dogs ResNet-50 seed 0 is absent.\n")
     parts.extend(inventory(VAL, range(0, 1)))
-    parts.append("\nConfirmatory val cells, seeds 1–4. A missing seed is a cell that has not finished.\n")
-    parts.extend(inventory(VAL, range(1, 5)))
-    missing = missing_cells(VAL, range(0, 5))
-    parts.append("\nMissing val cells at this stamp:\n")
+    parts.append("\nConfirmatory val cells, seeds 1–3. A missing seed is a cell that has not finished.\n")
+    parts.extend(inventory(VAL, CONFIRM_SEEDS))
+    missing = missing_cells(VAL, range(0, 1)) + missing_cells(VAL, CONFIRM_SEEDS)
+    parts.append("\nMissing development or confirmatory val cells at this stamp:\n")
     if missing:
         parts.extend(f"- {item}" for item in missing)
     else:
         parts.append("- none")
+    left_out = []
+    for dataset in DATASETS:
+        for backbone in BACKBONES:
+            if summary_of(VAL, dataset, backbone, 4) is not None:
+                left_out.append(f"{dataset} {backbone} seed 4 finished and is not the confirmation")
+            else:
+                left_out.append(f"{dataset} {backbone} seed 4 left out")
+    parts.append("\nSeed 4 val, stopped 2026-12-25:\n")
+    parts.extend(f"- {item}" for item in left_out)
     parts.append("\n## 6. Confirmatory claims, one cell at a time\n")
     parts.append(
         "This is the claim unit in the plan. A cell whose seed is missing is omitted.\n"
     )
-    parts.extend(per_seed_table(val, VAL, range(1, 5), "Finished confirmatory cells, area 5 percent"))
-    parts.append("\n## 7. Confirmatory claims, finished seeds pooled\n")
+    parts.extend(per_seed_table(val, VAL, CONFIRM_SEEDS, "Finished confirmatory cells, area 5 percent"))
+    parts.append("\n## 7. Confirmatory claims, seeds 1–3 pooled\n")
     parts.append(
-        "This pool is the summary to use while the queue is unfinished. "
-        "The seed list in each row is the finished subset. A group that is missing seed 4 is not the full confirmation.\n"
+        "This pool is the confirmatory val summary. Seeds 1–3 are complete on every dataset and backbone.\n"
     )
-    parts.extend(claim_table(val, VAL, range(1, 5), "Seeds 1–4, finished subset, area 5 percent"))
+    parts.extend(claim_table(val, VAL, CONFIRM_SEEDS, "Seeds 1–3 pooled, area 5 percent"))
+    parts.append("\n## 7b. Family S, ResNet-50, seeds 1–3\n")
+    parts.extend(family_s_table(val, VAL))
     parts.append("\n## 8. Development claims\n")
     parts.append(
         "Seed 0 motivated the claim split. These rows are not a confirmation.\n"
@@ -878,7 +951,7 @@ def main() -> None:
     )
     parts.extend(claim_table(gate, GATE, range(0, 2), "Gate, seeds 0 and 1 pooled, area 5 percent", unit="gate"))
     parts.append("\n## 10. Method means, confirmatory seeds, area 5 percent\n")
-    parts.extend(means_table(val, VAL, range(1, 5), 0.05))
+    parts.extend(means_table(val, VAL, CONFIRM_SEEDS, 0.05))
     parts.append("\n## 11. Method means, seed 0, area 5 percent\n")
     parts.extend(means_table(val, VAL, range(0, 1), 0.05))
     parts.append("\n## 12. Other areas, confirmatory seeds\n")
@@ -886,12 +959,12 @@ def main() -> None:
         "Areas 10 and 25 percent are reported. They are not a repair of the 5 percent comparison. "
         "A search-ahead label at 25 percent does not change the 5 percent method row.\n"
     )
-    parts.extend(area_table(val, VAL, range(1, 5), 0.10, "10"))
+    parts.extend(area_table(val, VAL, CONFIRM_SEEDS, 0.10, "10"))
     parts.append("")
-    parts.extend(area_table(val, VAL, range(1, 5), 0.25, "25"))
+    parts.extend(area_table(val, VAL, CONFIRM_SEEDS, 0.25, "25"))
     parts.append("\n## 13. Ablations\n")
     parts.append("Confirmatory seeds that have finished, then seed 0.\n")
-    parts.extend(ablation_table(val, VAL, range(1, 5)))
+    parts.extend(ablation_table(val, VAL, CONFIRM_SEEDS))
     parts.append("")
     parts.extend(ablation_table(val, VAL, range(0, 1)))
     parts.append("\n## 14. Search diagnostics\n")
@@ -902,30 +975,30 @@ def main() -> None:
         "That is D3. Both are defined for `cdea_shift` only.\n"
     )
     parts.append("Confirmatory seeds:\n")
-    parts.extend(diagnostic_lines(val, VAL, range(1, 5)))
+    parts.extend(diagnostic_lines(val, VAL, CONFIRM_SEEDS))
     parts.append("\nSeed 0:\n")
     parts.extend(diagnostic_lines(val, VAL, range(0, 1)))
     parts.append("\n## 15. Construction masses, confirmatory seeds\n")
-    parts.extend(mass_table(val, VAL, range(1, 5)))
+    parts.extend(mass_table(val, VAL, CONFIRM_SEEDS))
     parts.append("\n## 16. Runtime and failed rows, confirmatory seeds\n")
-    parts.extend(runtime_table(val, VAL, range(1, 5)))
+    parts.extend(runtime_table(val, VAL, CONFIRM_SEEDS))
     parts.append("\n## 17. Model accuracy on the scored val images\n")
-    parts.extend(accuracy_table(val, VAL, range(1, 5), "Confirmatory seeds"))
+    parts.extend(accuracy_table(val, VAL, CONFIRM_SEEDS, "Confirmatory seeds"))
     parts.append("")
     parts.extend(accuracy_table(val, VAL, range(0, 1), "Seed 0"))
     parts.append("\n## 18. Degenerate checks D2 and D4\n")
     parts.append(
         "These checks are computed from the stored records. D1 and D5 are asserted inside Sinkhorn and are not stored per image.\n"
     )
-    parts.extend(d2_d4_table(val, VAL, range(1, 5), "Confirmatory val cells"))
+    parts.extend(d2_d4_table(val, VAL, CONFIRM_SEEDS, "Confirmatory val cells"))
     parts.append("")
     parts.extend(d2_d4_table(val, VAL, range(0, 1), "Seed 0 val cells"))
     parts.append("")
     parts.extend(d2_d4_table(gate, GATE, range(0, 2), "Gate cells"))
     parts.append("\n## 19. Random-floor sanity check, confirmatory seeds\n")
-    parts.extend(floor_table(val, VAL, range(1, 5)))
+    parts.extend(floor_table(val, VAL, CONFIRM_SEEDS))
     parts.append("\n## 20. Planted-patch SPC of every core method\n")
-    parts.extend(spc_methods_table(val, VAL, range(1, 5)))
+    parts.extend(spc_methods_table(val, VAL, CONFIRM_SEEDS))
     parts.append("\nSeed 0:\n")
     parts.extend(spc_methods_table(val, VAL, range(0, 1)))
     parts.append("\n## 21. What the finished confirmatory cells say\n")
@@ -942,7 +1015,7 @@ A 6-page IEEE shape that fits the claims:
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
 4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
 5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. The test split is unread. The plan is not frozen.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. The test split is unread. The plan is not frozen.
 
 Claim only what the finished cells support. The search is the method on a group only when that group's framing is "search ahead". ΔD against gap attribution is the deletion reading. The test split is unread. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
 
@@ -969,11 +1042,11 @@ Do not make:
 - A win on ΔD against gap attribution as a paper claim.
 - The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
 - The seed-0 planted-patch ResNet-50 search headline as a confirmation.
-- A result from seed 4, Dogs ResNet-50 seed 3, or Dogs ResNet-50 seed 0, until those cells are in the regenerated tables.
+- A result from seed 4 val, or from Dogs ResNet-50 seed 0.
 - A test-split result.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S, until the confirmatory seeds and the missing Dogs cell are in.
+- Family S as a rejection test. With five datasets it cannot reject at 0.05.
 
 ## 24. Still needed for the paper text
 
@@ -986,10 +1059,10 @@ The notes now hold the method, the protocol, and the result tables. The draft st
 
 ## 25. Still open
 
-- The confirmatory queue is the authority on which seeds are finished. The inventory in section 5 is the record at the time this file was written.
+- Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
 - Stanford Dogs ResNet-50 seed 0 is absent.
-- Family S, the Wilcoxon over datasets, waits until the confirmatory seeds and the missing Dogs cell are in.
-- The test split stays locked until the plan is frozen.
+- Seed 4 val was stopped and is not the confirmation.
+- The test split stays locked until the plan is frozen. The user has not signed off the freeze.
 
 Regenerate:
 

@@ -385,6 +385,14 @@ def test_planted_patch_counterfactual_changes_both_patches_in_place():
     assert not torch.allclose(present[:, mask_b], moved[:, mask_b])
 
 
+def test_shift_notes_use_confirmatory_seeds_1_to_3():
+    from scripts.shift_paper_notes import CONFIRM_SEEDS, family_s_table
+
+    assert list(CONFIRM_SEEDS) == [1, 2, 3]
+    lines = family_s_table({}, Path("."))
+    assert lines == ["Family S is incomplete. A ResNet-50 confirmatory seed is missing."]
+
+
 def test_shift_import_boundary():
     root = Path(__file__).resolve().parents[1] / "cdea" / "shift.py"
     tree = ast.parse(root.read_text())
