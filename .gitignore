@@ -211,6 +211,7 @@ data/*
 !data/splits/
 !data/splits/**
 .claude/
+notebooks/
 
 # Generated experiment outputs (run scripts/run_experiments.py to regenerate)
 scripts/out/*.json
