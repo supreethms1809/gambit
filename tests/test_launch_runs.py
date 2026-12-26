@@ -50,6 +50,24 @@ def test_val_phases_match_the_plan(tmp_path):
     assert all(not any("gradcam" in k for k in c.candidates) for c in shift if c.backbone == "vit_b_16")
 
 
+def test_shift_test_phase_needs_the_freeze_flags_and_includes_dogs(tmp_path):
+    with pytest.raises(SystemExit, match="shift-test phase needs --final, --config-hash"):
+        _cells(tmp_path, "--phases", "shift-test")
+    cells = _cells(tmp_path, "--phases", "shift-test", "--final", "--config-hash", "abc")
+    assert len(cells) == 5 * 2 * 5
+    assert {c.dataset for c in cells} == {
+        "waterbirds", "imagenet9", "stanford_dogs", "planted_patch", "colored_mnist",
+    }
+    assert all(c.split == "test" and c.game == "shift" for c in cells)
+    assert all(c.ablations == () and c.candidates == () for c in cells)
+    assert all(c.methods == (
+        "cdea_shift", "shift_assign", "gap_attribution", "attribution_difference",
+        "spray", "extremal_shift", "random_floor",
+    ) for c in cells)
+    assert all(c.n == (200 if c.backbone == "resnet50" else 64) for c in cells)
+    assert all(c.areas == (0.05, 0.10, 0.25) for c in cells)
+
+
 def test_chosen_cdea_and_the_test_phase(tmp_path):
     natural = _cells(tmp_path, "--phases", "natural-val", "--cdea", "cdea_decomp@lr0.2_t100")
     assert all(c.candidates == ("cdea_decomp@lr0.2_t100",) for c in natural)

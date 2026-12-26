@@ -38,7 +38,11 @@ Phases (val unless noted):
   shift-val    Shift. The 5 shift datasets, both backbones, seeds 0-4, n = 200 / 64,
                areas 5/10/25%, every core method, the candidates, and S1-S8
                without S6 on Waterbirds and planted-patch ResNet-50. Seed 0 is
-               the development read. Seeds 1-4 are the confirmatory read.
+               the development read. Seeds 1-3 are the confirmatory read.
+               Seed 4 val was stopped on 2026-12-25 and is not the confirmation.
+  shift-test   Shift, after the freeze only (--final, --config-hash). The 5 shift
+               datasets, both backbones, seeds 0-4, n = 200 / 64, areas 5/10/25%,
+               the core methods. Ablations and candidates stay on val.
 
 Decomposition areas are 2.5, 5 and 10%, under ROAD and blur.
 
@@ -76,7 +80,7 @@ from evaluation.run_methods import (  # noqa: E402
 from scripts.launch_paper_eval import ABLATION_SEEDS, ABLATION_UNITS, N_MIN, PEAK_HIGH_MB  # noqa: E402
 from scripts.smoke_e2e import CONTRASTIVE_UNITS  # noqa: E402
 
-PHASES = ("dev", "planted-val", "natural-val", "test", "shift-gate", "shift-val")
+PHASES = ("dev", "planted-val", "natural-val", "test", "shift-gate", "shift-val", "shift-test")
 BACKBONES = ("resnet50", "vit_b_16")
 SEEDS = (0, 1, 2, 3, 4)
 NATURAL = CONTRASTIVE_UNITS
@@ -191,6 +195,12 @@ def _phase_cells(phase: str, args) -> list[Cell]:
                 for seed in SEEDS:
                     out.append(Cell(phase, "shift", dataset, backbone, seed, "val", N_MIN[("contrastive", backbone)],
                                     shift_methods, cells_root, abl, cands, SHIFT_AREAS))
+    elif phase == "shift-test":
+        for backbone in BACKBONES:
+            for dataset in SHIFT_DATASETS:
+                for seed in SEEDS:
+                    out.append(Cell(phase, "shift", dataset, backbone, seed, "test", N_MIN[("contrastive", backbone)],
+                                    SHIFT_CORE, cells_root, (), (), SHIFT_AREAS))
     else:
         raise ValueError(f"unknown phase {phase!r}")
     return out
@@ -209,6 +219,11 @@ def build_cells(args) -> list[Cell]:
                                             ("--config-hash", args.config_hash)) if not value]
         if missing:
             raise SystemExit(f"the test phase needs {', '.join(missing)} (after the freeze only)")
+    if "shift-test" in phases:
+        missing = [flag for flag, value in (("--final", args.final),
+                                            ("--config-hash", args.config_hash)) if not value]
+        if missing:
+            raise SystemExit(f"the shift-test phase needs {', '.join(missing)} (after the freeze only)")
     cells = [cell for phase in phases for cell in _phase_cells(phase, args)]
     datasets, backbones, seeds = _csv(args.datasets), _csv(args.backbones), _csv(args.seeds)
     cells = [c for c in cells
