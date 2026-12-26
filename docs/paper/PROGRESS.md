@@ -17,6 +17,8 @@ Results are not typed here. Name the command and the records it read.
 The shift plan is frozen on 2026-12-26, tag `shift-eval-plan-frozen`. Stanford Dogs is left out of this test read. The test queue is 40 cells: Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST, both backbones, seeds 0–4, two large cells at once.
 
 - Test command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4 --keep-going`
+- Launcher PID 226349. Log: `results/paper/logs/launch_shift_test.log`. Cell logs: `results/paper/logs/runs/`.
+- First cells: planted-patch ViT-B/16 seed 0 PID 226439, planted-patch ResNet-50 seed 0 PID 226442.
 - Records: `results/paper/cells/test/shift/`. Stamp `7594e1bc` / `38f5d7c0`.
 - Do not edit `SHIFT_EVAL_PLAN.md` after the freeze tag.
 - Writing notes: `docs/paper/SHIFT_PAPER_NOTES.md`. Do not type result numbers.
@@ -72,7 +74,10 @@ The decomposition test read, as launched on 2026-10-27:
 ## Running
 
 Last recorded on 2026-12-25. Method hash at the tree is `7594e1bc`. Knobs hash `38f5d7c0`. `8425b129` is accepted as equivalent for the decomposition readouts (`scripts/equivalent_hashes.json`). **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
-- **Shift test read, Dogs left out.** See Next session for the launch command. Two large cells at once. `--final`. Config hash `291bd2d48c5502e4`.
+- **Shift test read, Dogs left out.** Launcher PID 226349, started 2026-12-26. Two large cells at once. `--final`. Config hash `291bd2d48c5502e4`.
+  - Command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4 --keep-going`
+  - Log: `results/paper/logs/launch_shift_test.log`. Cell logs: `results/paper/logs/runs/`.
+  - First cells: planted-patch ViT-B/16 seed 0 PID 226439, planted-patch ResNet-50 seed 0 PID 226442.
 - The Dogs seed-0 val cells at n = 200 and n = 64 were stopped on 2026-12-26 and wrote no records.
 - The seed-4 val queue was stopped on 2026-12-25. Seeds 1–3 are the confirmatory val read.
 - The 2026-12-09 queue finished 13 cells at the same stamp. Stanford Dogs ResNet-50 seed 0 was skipped and is not in this queue.
@@ -212,7 +217,7 @@ A separate paper: `SHIFT_FORMULATION.md` and `SHIFT_EVAL_PLAN.md`. Implemented o
 - [x] SH4. Regenerated `SHIFT_PAPER_NOTES.md` from seeds 1–3, including Family S. Dogs ResNet-50 seed 0 is still absent.
 - [x] SH5. User signed off `SHIFT_EVAL_PLAN.md` on 2026-12-25 and asked to include Stanford Dogs.
 - [x] SH6. Freeze `SHIFT_EVAL_PLAN.md` and tag `shift-eval-plan-frozen`. Dogs seed-0 val was stopped and left out.
-- [ ] SH7. Launch the shift test queue without Stanford Dogs. 40 cells.
+- [ ] SH7. Shift test queue without Stanford Dogs is running. 40 cells. Launcher PID 226349.
 
 ## Open decisions
 
