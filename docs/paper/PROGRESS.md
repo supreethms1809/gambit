@@ -22,7 +22,20 @@ The shift plan is frozen on 2026-12-26, tag `shift-eval-plan-frozen`. Stanford D
 - Records: `results/paper/cells/test/shift/`. Stamp `9e577f3d` / `38f5d7c0`. The seven cells at `7594e1bc` are archived in `results/archive/2026-12-28-shift-test-7594e1bc/` and do not count.
 - Do not edit `SHIFT_EVAL_PLAN.md` after the freeze tag.
 - 2026-12-28: ImageNet-9 test loader committed at `2bce40a`. `split=test` reads `bg_challenge`. Method hash is `9e577f3d`. The 40-cell test queue was restarted.
-- Writing notes: `docs/paper/SHIFT_PAPER_NOTES.md`. Do not type result numbers.
+- Writing notes: `docs/paper/SHIFT_PAPER_NOTES.md`. Those notes are the confirmatory **val** read at `7594e1bc`. They are not the test read. Do not type result numbers.
+
+**Where the shift paper reads records.** Count a cell only when `summary.json` carries the hash named here. A path alone is not enough: the live test directory still holds leftover `7594e1bc` files until the new queue overwrites each cell.
+
+| Use | Path | Hash that counts | Do not use |
+|---|---|---|---|
+| Paper test read | `results/paper/cells/test/shift/<dataset>/<backbone>/seed<k>/` | `9e577f3d` / `38f5d7c0`, `--final`, config `291bd2d48c5502e4` | Any `7594e1bc` file in that directory; `results/archive/2026-12-28-shift-test-7594e1bc/` |
+| Confirmatory val | `results/paper/cells/val/shift/` | `7594e1bc` / `38f5d7c0`, seeds 1–3 | Seed 0 (development), seed 4 (stopped), Stanford Dogs |
+| Gate | `results/paper/gate_shift/` | `7594e1bc` | |
+| Old incomplete test read | `results/archive/2026-12-28-shift-test-7594e1bc/` | none | Paper tables |
+| Test queue log | `results/paper/logs/launch_shift_test_9e577f3d.log` | | `results/paper/logs/launch_shift_test.log` (the stopped `7594e1bc` queue) |
+| Done markers | `results/paper/cells/_markers/test/shift-test__*.done` | second line starts with `9e577f3d` | |
+
+Datasets on the test read: Waterbirds, ImageNet-9, planted-patch, ColoredMNIST. Stanford Dogs is out.
 - The decomposition plan stays frozen (`EVAL_PLAN.md` 13.10, tag `eval-plan-frozen`).
 
 The decomposition test read, as launched on 2026-10-27:
@@ -80,6 +93,7 @@ Last recorded on 2026-12-28. Method hash at the tree is `9e577f3d`. Knobs hash `
   - Log: `results/paper/logs/launch_shift_test_9e577f3d.log`. Cell logs: `results/paper/logs/runs/`.
   - First cells: planted-patch ViT-B/16 seed 0 PID 2466370, planted-patch ResNet-50 seed 0 PID 2466373, Waterbirds ViT-B/16 seed 0 PID 2466376, Waterbirds ResNet-50 seed 0 PID 2466379.
   - The seven cells at `7594e1bc` are archived at `results/archive/2026-12-28-shift-test-7594e1bc/` and do not count.
+  - Paper test records are only `results/paper/cells/test/shift/` at `9e577f3d`. Until a cell is overwritten, that directory can still hold a leftover `7594e1bc` summary. Check the hash.
 - The Dogs seed-0 val cells at n = 200 and n = 64 were stopped on 2026-12-26 and wrote no records.
 - The seed-4 val queue was stopped on 2026-12-25. Seeds 1–3 are the confirmatory val read.
 - The 2026-12-09 queue finished 13 cells at the same stamp. Stanford Dogs ResNet-50 seed 0 was skipped and is not in this queue.
@@ -278,6 +292,7 @@ Not part of this plan unless reopened:
 
 ## Log
 
+- **2026-12-28, shift paper record paths named.** Paper test read: `results/paper/cells/test/shift/` at `9e577f3d` only. Archive `results/archive/2026-12-28-shift-test-7594e1bc/` does not count. Confirmatory val stays `results/paper/cells/val/shift/` at `7594e1bc`. `SHIFT_PAPER_NOTES.md` is that val read, not the test read.
 - **2026-12-28, shift test queue restarted at `9e577f3d`.** Launcher PID 2466298, log `results/paper/logs/launch_shift_test_9e577f3d.log`. 40 cells, Dogs left out. `--final`. Config hash `291bd2d48c5502e4`. First cells: planted-patch ViT-B/16 seed 0 PID 2466370, planted-patch ResNet-50 seed 0 PID 2466373, Waterbirds ViT-B/16 seed 0 PID 2466376, Waterbirds ResNet-50 seed 0 PID 2466379. The seven cells at `7594e1bc` are archived and do not count.
 - **2026-12-28, ImageNet-9 test loader committed; test queue to restart.** `2bce40a`. `split=test` reads `bg_challenge`. Method hash `9e577f3d`. The seven cells at `7594e1bc` are archived and do not count.
 - **2026-12-27, ImageNet-9 test loader fixed.** `split=test` had fallen back to `original/`, which holds both train and val, and pairing raised on a repeated foreground id. Test now reads the extracted `bg_challenge` release. Method hash moved from `7594e1bc`. Launcher PID 226349 was stopped. The two in-flight cells were left running.
