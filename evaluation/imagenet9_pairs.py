@@ -5,9 +5,12 @@ foreground. Files pair by class folder plus foreground id. A mixed file named
 ``fg_<id>_bg_<other>.JPEG`` pairs with ``<id>.JPEG`` in the same class folder.
 Identical relative paths pair as well.
 
-The Madry challenge release (``bg_challenge``) is the held-out test set. This
-loader refuses that directory until the eval plan is frozen. The training
-archives' own ``val`` folders are the split used for checks.
+The Madry challenge release (``bg_challenge``) is the held-out test set. Its
+folders are named ``val``. ``split='test'`` reads those folders. A missing
+split directory is an error. The loader does not fall back to the parent
+directory, because that parent holds both train and val and the same
+foreground id then appears twice. The training archives' own ``val`` folders
+are the split used for checks.
 """
 
 from __future__ import annotations
@@ -61,13 +64,22 @@ def pair_variant_files(directories: dict[str, Path]) -> list[dict[str, Path]]:
 
 
 def _variant_dir(root: Path, variant: str, split: str) -> Path:
-    direct = root / variant
-    nested = direct / split
+    """The directory for one variant and split.
+
+    ``split='test'`` is the challenge release. That release names its only
+    split ``val``. Train and val stay on the training archives.
+    """
+    if split == "test":
+        challenge = root / "bg_challenge" / variant / "val"
+        if root.name == "bg_challenge":
+            challenge = root / variant / "val"
+        if challenge.is_dir():
+            return challenge
+        raise FileNotFoundError(f"missing ImageNet-9 test directory: {challenge}")
+    nested = root / variant / split
     if nested.is_dir():
         return nested
-    if direct.is_dir():
-        return direct
-    raise FileNotFoundError(f"missing {direct} (looked for {nested} as well)")
+    raise FileNotFoundError(f"missing ImageNet-9 directory: {nested}")
 
 
 class ImageNet9Pairs(Dataset):
@@ -86,7 +98,7 @@ class ImageNet9Pairs(Dataset):
         self.root = Path(root) if root else REPO / "data" / "imagenet9"
         self.split = split
         self.image_size = int(image_size)
-        if "bg_challenge" in self.root.parts or self.root.name == "bg_challenge":
+        if split == "test":
             assert_split_allowed("test", final=final, config_hash=config_hash)
         directories = {
             variant: _variant_dir(self.root, variant, split) for variant in VARIANTS
