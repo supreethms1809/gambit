@@ -17,10 +17,11 @@ Results are not typed here. Name the command and the records it read.
 The shift plan is frozen on 2026-12-26, tag `shift-eval-plan-frozen`. Stanford Dogs is left out of this test read. The test queue is 40 cells: Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST, both backbones, seeds 0–4, two large cells at once.
 
 - Test command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4 --keep-going`
-- Restart the 40-cell test queue at stamp `9e577f3d` / `38f5d7c0`. The seven cells at `7594e1bc` are archived in `results/archive/2026-12-28-shift-test-7594e1bc/` and do not count.
-- Records: `results/paper/cells/test/shift/`.
+- Launcher PID 2466298. Log: `results/paper/logs/launch_shift_test_9e577f3d.log`. Cell logs: `results/paper/logs/runs/`.
+- First cells: planted-patch ViT-B/16 seed 0 PID 2466370, planted-patch ResNet-50 seed 0 PID 2466373, Waterbirds ViT-B/16 seed 0 PID 2466376, Waterbirds ResNet-50 seed 0 PID 2466379.
+- Records: `results/paper/cells/test/shift/`. Stamp `9e577f3d` / `38f5d7c0`. The seven cells at `7594e1bc` are archived in `results/archive/2026-12-28-shift-test-7594e1bc/` and do not count.
 - Do not edit `SHIFT_EVAL_PLAN.md` after the freeze tag.
-- 2026-12-28: ImageNet-9 test loader committed at `2bce40a`. `split=test` reads `bg_challenge`. Method hash is `9e577f3d`.
+- 2026-12-28: ImageNet-9 test loader committed at `2bce40a`. `split=test` reads `bg_challenge`. Method hash is `9e577f3d`. The 40-cell test queue was restarted.
 - Writing notes: `docs/paper/SHIFT_PAPER_NOTES.md`. Do not type result numbers.
 - The decomposition plan stays frozen (`EVAL_PLAN.md` 13.10, tag `eval-plan-frozen`).
 
@@ -74,9 +75,11 @@ The decomposition test read, as launched on 2026-10-27:
 ## Running
 
 Last recorded on 2026-12-28. Method hash at the tree is `9e577f3d`. Knobs hash `38f5d7c0`. `8425b129` is accepted as equivalent for the decomposition readouts (`scripts/equivalent_hashes.json`). **Every result path, with its state, is in `results/paper/RESULTS_MANIFEST.md`.**
-- **Shift test read, Dogs left out.** The 2026-12-26 queue stopped after the ImageNet-9 loader bug. Seven cells finished at `7594e1bc` and are archived at `results/archive/2026-12-28-shift-test-7594e1bc/`. They do not count at `9e577f3d`. The 40-cell queue is being restarted at the new stamp. `--final`. Config hash `291bd2d48c5502e4`.
+- **Shift test read, Dogs left out.** Launcher PID 2466298, started 2026-12-28. Two large cells at once; small cells may fill idle slots. `--final`. Config hash `291bd2d48c5502e4`. Stamp `9e577f3d` / `38f5d7c0`.
   - Command: `PYTHONPATH=. /home/sureshm/anaconda3/envs/gambitEnv/bin/python -u scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4 --keep-going`
   - Log: `results/paper/logs/launch_shift_test_9e577f3d.log`. Cell logs: `results/paper/logs/runs/`.
+  - First cells: planted-patch ViT-B/16 seed 0 PID 2466370, planted-patch ResNet-50 seed 0 PID 2466373, Waterbirds ViT-B/16 seed 0 PID 2466376, Waterbirds ResNet-50 seed 0 PID 2466379.
+  - The seven cells at `7594e1bc` are archived at `results/archive/2026-12-28-shift-test-7594e1bc/` and do not count.
 - The Dogs seed-0 val cells at n = 200 and n = 64 were stopped on 2026-12-26 and wrote no records.
 - The seed-4 val queue was stopped on 2026-12-25. Seeds 1–3 are the confirmatory val read.
 - The 2026-12-09 queue finished 13 cells at the same stamp. Stanford Dogs ResNet-50 seed 0 was skipped and is not in this queue.
@@ -275,6 +278,7 @@ Not part of this plan unless reopened:
 
 ## Log
 
+- **2026-12-28, shift test queue restarted at `9e577f3d`.** Launcher PID 2466298, log `results/paper/logs/launch_shift_test_9e577f3d.log`. 40 cells, Dogs left out. `--final`. Config hash `291bd2d48c5502e4`. First cells: planted-patch ViT-B/16 seed 0 PID 2466370, planted-patch ResNet-50 seed 0 PID 2466373, Waterbirds ViT-B/16 seed 0 PID 2466376, Waterbirds ResNet-50 seed 0 PID 2466379. The seven cells at `7594e1bc` are archived and do not count.
 - **2026-12-28, ImageNet-9 test loader committed; test queue to restart.** `2bce40a`. `split=test` reads `bg_challenge`. Method hash `9e577f3d`. The seven cells at `7594e1bc` are archived and do not count.
 - **2026-12-27, ImageNet-9 test loader fixed.** `split=test` had fallen back to `original/`, which holds both train and val, and pairing raised on a repeated foreground id. Test now reads the extracted `bg_challenge` release. Method hash moved from `7594e1bc`. Launcher PID 226349 was stopped. The two in-flight cells were left running.
 - **2026-12-26, shift plan frozen; Dogs left out of the test read.** User decision. Stopped Dogs n=64 PID 182707. Dated and froze `SHIFT_EVAL_PLAN.md`. Tag `shift-eval-plan-frozen`. Test queue is 40 cells, no Stanford Dogs.
