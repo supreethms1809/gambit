@@ -1,6 +1,6 @@
 # Shift formulation
 
-Status: implemented in `cdea/shift.py` and ready for experiments. Reuses the shared plan machinery in `cdea/_plan.py`. This file has no version name.
+Status: implemented in `cdea/shift.py`. This is the method of the shift paper. The evaluation plan is `SHIFT_EVAL_PLAN.md`, frozen on 2026-12-26. Reuses the shared plan machinery in `cdea/_plan.py`. This file has no version name. The ImageNet-9 test loader change is an evaluation fix, not a change to these payoffs.
 
 ## Question
 
@@ -53,6 +53,8 @@ The joint search is initialised from the per-cell assignment above, not from a c
 ## Known limit
 
 On ColoredMNIST the colour lives on the digit's pixels, so `R` and `S` compete for the same units. The paper states this by construction. ColoredMNIST stays in the study and is labelled non-spatial.
+
+Stanford Dogs is in the confirmatory val read. It is left out of the held-out test read. ImageNet-9 test images are the Madry challenge release, `bg_challenge`. Those facts belong to the evaluation, not to the payoffs.
 
 ## Ablations
 

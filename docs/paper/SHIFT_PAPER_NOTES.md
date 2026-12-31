@@ -2,9 +2,11 @@
 
 These notes are the working source for a 6-page IEEE paper on the shift game. They are not the paper. Result tables in this file are written by `scripts/shift_paper_notes.py` from `shift.csv.gz`. Do not copy a number into the paper by hand. Regenerate the file, then read the number from the regenerated table.
 
-Generated at `2026-12-26 01:55` UTC. Records counted here carry method hash `7594e1bcb2fd4ce0ace5dedcb0cee88fd3e6d8627f7eaf83875548029b115499` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
+Generated at `2026-12-31 21:54` UTC. Records counted here carry method hash `7594e1bcb2fd4ce0ace5dedcb0cee88fd3e6d8627f7eaf83875548029b115499` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read. Seed 4 val was stopped on 2026-12-25 and is not the confirmation.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read, stamp `7594e1bc`. Seed 4 val was stopped on 2026-12-25 and is not the confirmation. Stanford Dogs stays in the confirmatory val read and is left out of this test read.
+
+The held-out test read is in progress. Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. A finished test cell below is a partial read. It is not the paper test table until all 40 cells finish. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row.
 
 ## 1. Question
 
@@ -54,7 +56,7 @@ The assignment and the search train the transplant. The deletion reading `ΔD` i
 | Extremal | `baselines/shift_maps.py` `per_environment_extremal` | TorchRay deletion class mask on each environment, then the same reduction |
 | Scorer | `evaluation/run_cell.py` `_score_shift` | One path for every method: top-`a` cut, ROAD deletion, random-mask null, transplant closure |
 | Scores | `evaluation/scores.py` | `shift_drop_matrix`, `null_shift_drops`, `shift_scores`, `transplant_closure` |
-| Data | `evaluation/run_data.py` `shift_sample` | The five shift loaders |
+| Data | `evaluation/run_data.py` `shift_sample` | The five shift loaders. ImageNet-9 test reads `data/imagenet9/bg_challenge/*/val` |
 | Claims | `scripts/gate_shift.py` | Paired bootstrap, framing, method row |
 | These notes | `scripts/shift_paper_notes.py` | Writes this file |
 
@@ -164,7 +166,7 @@ S6 is out. It needs maps from the earlier archived method.
 
 ### 4.4 Splits, seeds, and the gate
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run.
+The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run. The test read uses `n = 200` on ResNet-50 and `n = 64` on ViT-B/16, the same counts as val. The Dogs `n = 64` val confirmation was stopped and is not a test setting.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -193,11 +195,14 @@ PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split 
 # Gate readout
 PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val --expect-hash 7594e1bc
 
+# Partial test readout, finished cells only
+PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split test --expect-hash 9e577f3d
+
 # These notes
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory val read is seeds 1–3. Do not relaunch seed 4. Do not pass `--final`. Do not read the test split.
+The confirmatory val read is seeds 1–3. Do not relaunch seed 4. The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
 
 ## 5. What is finished
 
@@ -248,6 +253,45 @@ Seed 4 val, stopped 2026-12-25:
 - planted_patch vit_b_16 seed 4 finished and is not the confirmation
 - colored_mnist resnet50 seed 4 left out
 - colored_mnist vit_b_16 seed 4 finished and is not the confirmation
+
+Held-out test cells at `9e577f3d`. Stanford Dogs is left out. A missing seed has not finished.
+
+| Dataset | Backbone | Seeds finished | n |
+|---|---|---|---|
+| waterbirds | resnet50 | 0, 1 | 200 |
+| waterbirds | vit_b_16 | 0, 1 | 64 |
+| imagenet9 | resnet50 | 0, 1 | 200 |
+| imagenet9 | vit_b_16 | 0, 1 | 64 |
+| planted_patch | resnet50 | 0, 1 | 200 |
+| planted_patch | vit_b_16 | 0, 1, 2 | 64 |
+| colored_mnist | resnet50 | 0, 1 | 200 |
+| colored_mnist | vit_b_16 | 0, 1 | 64 |
+
+Missing test cells at `9e577f3d`:
+
+- waterbirds resnet50 seed 2
+- waterbirds resnet50 seed 3
+- waterbirds resnet50 seed 4
+- waterbirds vit_b_16 seed 2
+- waterbirds vit_b_16 seed 3
+- waterbirds vit_b_16 seed 4
+- imagenet9 resnet50 seed 2
+- imagenet9 resnet50 seed 3
+- imagenet9 resnet50 seed 4
+- imagenet9 vit_b_16 seed 2
+- imagenet9 vit_b_16 seed 3
+- imagenet9 vit_b_16 seed 4
+- planted_patch resnet50 seed 2
+- planted_patch resnet50 seed 3
+- planted_patch resnet50 seed 4
+- planted_patch vit_b_16 seed 3
+- planted_patch vit_b_16 seed 4
+- colored_mnist resnet50 seed 2
+- colored_mnist resnet50 seed 3
+- colored_mnist resnet50 seed 4
+- colored_mnist vit_b_16 seed 2
+- colored_mnist vit_b_16 seed 3
+- colored_mnist vit_b_16 seed 4
 
 ## 6. Confirmatory claims, one cell at a time
 
@@ -936,6 +980,34 @@ Against the random floor on ΔD, the method row is not ahead on: colored_mnist r
 Confirmatory seeds 1–3 are complete on every dataset and backbone.
 Stanford Dogs ResNet-50 seed 0 is absent from the development read.
 
+## 21b. Partial held-out test read
+
+Finished test cells only. The queue is still running. Do not take a paper test number from this section until the missing-cell list in section 5 is empty.
+
+### Finished test cells, area 5 percent
+
+This table is a partial held-out read. It is not the paper test table until all 40 cells finish. The method row is the confirmatory val row for that dataset and backbone. Test framing is reported and does not change that row.
+
+| Dataset | Backbone | Seed | Val method row | Test framing | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |
+|---|---|---|---|---|---|---|---|---|---|
+| waterbirds | resnet50 | 0 | shift_assign | mixed | -0.03 [-0.11, +0.05] n=200  level | -0.16 [-0.28, -0.03] n=200  behind | +1.81 [+1.60, +2.03] n=200  ahead | +1.00 [+0.83, +1.16] n=200  ahead | -0.03 [-0.28, +0.22] n=200  level |
+| waterbirds | resnet50 | 1 | shift_assign | assignment | +0.05 [-0.01, +0.12] n=200  level | -0.01 [-0.12, +0.11] n=200  level | +1.56 [+1.39, +1.74] n=200  ahead | +1.00 [+0.82, +1.19] n=200  ahead | +0.12 [-0.08, +0.31] n=200  level |
+| waterbirds | vit_b_16 | 0 | shift_assign | mixed | +0.26 [+0.10, +0.47] n=64  ahead | -0.16 [-0.34, -0.02] n=64  behind | +2.39 [+1.60, +3.18] n=64  ahead | +0.61 [+0.18, +1.07] n=64  ahead | -0.16 [-0.55, +0.22] n=64  level |
+| waterbirds | vit_b_16 | 1 | shift_assign | mixed | +0.45 [+0.17, +0.78] n=64  ahead | -0.03 [-0.24, +0.15] n=64  level | +2.29 [+1.48, +3.07] n=64  ahead | +0.85 [+0.30, +1.43] n=64  ahead | +0.13 [-0.39, +0.66] n=64  level |
+| imagenet9 | resnet50 | 0 | shift_assign | assignment | +0.05 [-0.03, +0.12] n=200  level | -0.09 [-0.20, +0.02] n=200  level | +1.79 [+1.54, +2.04] n=200  ahead | +1.05 [+0.86, +1.25] n=200  ahead | -0.02 [-0.27, +0.23] n=200  level |
+| imagenet9 | resnet50 | 1 | shift_assign | assignment | +0.02 [-0.05, +0.10] n=200  level | -0.05 [-0.17, +0.06] n=200  level | +1.55 [+1.33, +1.77] n=200  ahead | +1.07 [+0.88, +1.26] n=200  ahead | +0.33 [+0.06, +0.59] n=200  ahead |
+| imagenet9 | vit_b_16 | 0 | shift_assign | mixed | +0.00 [-0.10, +0.11] n=64  level | -0.09 [-0.19, -0.00] n=64  behind | +1.32 [+0.87, +1.84] n=64  ahead | +0.52 [+0.25, +0.80] n=64  ahead | +0.33 [-0.16, +0.84] n=64  level |
+| imagenet9 | vit_b_16 | 1 | shift_assign | mixed | +0.25 [+0.07, +0.47] n=64  ahead | -0.00 [-0.07, +0.06] n=64  level | +1.57 [+0.98, +2.28] n=64  ahead | +0.73 [+0.37, +1.17] n=64  ahead | -0.17 [-0.69, +0.35] n=64  level |
+| planted_patch | resnet50 | 0 | shift_assign | mixed | +0.34 [-0.05, +0.76] n=200  level | +1.13 [+0.70, +1.61] n=200  ahead | +4.93 [+3.79, +6.09] n=200  ahead | +0.27 [-0.26, +0.79] n=200  level | -2.32 [-3.00, -1.68] n=200  behind |
+| planted_patch | resnet50 | 1 | shift_assign | mixed | +0.04 [-0.10, +0.16] n=200  level | +0.17 [+0.07, +0.30] n=200  ahead | +6.23 [+5.36, +7.07] n=200  ahead | +0.77 [+0.46, +1.13] n=200  ahead | -0.56 [-0.84, -0.29] n=200  behind |
+| planted_patch | vit_b_16 | 0 | cdea_shift | search ahead | +1.51 [+0.83, +2.34] n=64  ahead | +6.90 [+5.06, +8.72] n=64  ahead | +2.37 [+1.35, +3.52] n=64  ahead | +7.32 [+6.20, +8.42] n=64  ahead | +6.45 [+4.52, +8.37] n=64  ahead |
+| planted_patch | vit_b_16 | 1 | cdea_shift | search ahead | +1.90 [+0.91, +3.08] n=64  ahead | +6.48 [+4.49, +8.55] n=64  ahead | +5.12 [+3.67, +6.69] n=64  ahead | +7.31 [+5.93, +8.66] n=64  ahead | +6.55 [+4.26, +8.77] n=64  ahead |
+| planted_patch | vit_b_16 | 2 | cdea_shift | search ahead | +2.69 [+1.64, +3.81] n=64  ahead | +7.50 [+5.57, +9.55] n=64  ahead | +3.31 [+2.18, +4.56] n=64  ahead | +5.21 [+4.13, +6.30] n=64  ahead | +0.78 [-0.89, +2.37] n=64  level |
+| colored_mnist | resnet50 | 0 | shift_assign | assignment | +0.05 [-0.00, +0.11] n=200  level | +0.00 [-0.07, +0.07] n=200  level | +0.72 [+0.59, +0.88] n=200  ahead | +0.11 [-0.02, +0.30] n=200  level | -0.01 [-0.13, +0.12] n=200  level |
+| colored_mnist | resnet50 | 1 | shift_assign | mixed | +0.10 [+0.03, +0.18] n=200  ahead | +0.01 [-0.09, +0.10] n=200  level | +0.74 [+0.57, +0.94] n=200  ahead | +0.02 [-0.09, +0.14] n=200  level | -0.04 [-0.18, +0.10] n=200  level |
+| colored_mnist | vit_b_16 | 0 | shift_assign | mixed | +0.10 [+0.03, +0.19] n=64  ahead | -0.01 [-0.10, +0.07] n=64  level | +0.78 [+0.50, +1.12] n=64  ahead | -0.12 [-0.29, +0.03] n=64  level | +0.17 [-0.09, +0.49] n=64  level |
+| colored_mnist | vit_b_16 | 1 | shift_assign | mixed | +0.08 [+0.03, +0.14] n=64  ahead | -0.00 [-0.09, +0.08] n=64  level | +0.29 [+0.17, +0.41] n=64  ahead | -0.10 [-0.19, -0.02] n=64  behind | +0.19 [-0.08, +0.53] n=64  level |
+
 ## 22. How to use this in the 6-page paper
 
 Write the paper from the formulation and the plan, and take every number from a regenerated table in this file.
@@ -947,9 +1019,9 @@ A 6-page IEEE shape that fits the claims:
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
 4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
 5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. The test split is unread. The plan is not frozen.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. Dogs is left out of this test read. The test read is incomplete until all 40 cells finish.
 
-Claim only what the finished cells support. The search is the method on a group only when that group's framing is "search ahead". ΔD against gap attribution is the deletion reading. The test split is unread. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
+Claim only what the finished cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. A partial test cell is not a paper test result. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
 
 Suggested tables for the paper, all taken from this file after a final regeneration:
 
@@ -975,10 +1047,10 @@ Do not make:
 - The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
 - The seed-0 planted-patch ResNet-50 search headline as a confirmation.
 - A result from seed 4 val, or from Dogs ResNet-50 seed 0.
-- A test-split result.
+- A test-split result from an unfinished queue, or from the archived `7594e1bc` cells.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S as a rejection test. With five datasets it cannot reject at 0.05.
+- Family S as a rejection test. With five val datasets it cannot reject at 0.05. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
 
 ## 24. Still needed for the paper text
 
@@ -994,7 +1066,9 @@ The notes now hold the method, the protocol, and the result tables. The draft st
 - Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
 - Stanford Dogs ResNet-50 seed 0 is absent.
 - Seed 4 val was stopped and is not the confirmation.
-- The test split stays locked until the plan is frozen. The user has not signed off the freeze.
+- The plan is frozen. Do not edit `SHIFT_EVAL_PLAN.md`.
+- The test read is incomplete. Paper test records are `results/paper/cells/test/shift/` at `9e577f3d`.
+- Do not use `results/archive/2026-12-28-shift-test-7594e1bc/`.
 
 Regenerate:
 

@@ -32,7 +32,10 @@ from scripts.gate_shift import (  # noqa: E402
 )
 
 HASH = "7594e1bc"
+TEST_HASH = "9e577f3d"
 KNOBS = "38f5d7c0"
+TEST_DATASETS = ("waterbirds", "imagenet9", "planted_patch", "colored_mnist")
+TEST_SEEDS = range(0, 5)
 AREA = 0.05
 OUT = REPO / "docs" / "paper" / "SHIFT_PAPER_NOTES.md"
 VAL = REPO / "results" / "paper" / "cells"
@@ -61,12 +64,19 @@ ABLATIONS = (
 SCORES = ("tc", "delta_d", "rn", "pur_r", "pur_s", "spc")
 
 
-def summary_of(root: Path, dataset: str, backbone: str, seed: int) -> dict | None:
-    path = root / "val" / "shift" / dataset / backbone / f"seed{seed}" / "summary.json"
+def summary_of(
+    root: Path,
+    dataset: str,
+    backbone: str,
+    seed: int,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> dict | None:
+    path = root / split / "shift" / dataset / backbone / f"seed{seed}" / "summary.json"
     if not path.is_file():
         return None
     meta = json.loads(path.read_text())
-    if not str(meta.get("method_code_hash", "")).startswith(HASH):
+    if not str(meta.get("method_code_hash", "")).startswith(expect_hash):
         return None
     if not str(meta.get("knobs_hash", "")).startswith(KNOBS):
         return None
@@ -77,8 +87,18 @@ def summary_of(root: Path, dataset: str, backbone: str, seed: int) -> dict | Non
     return meta
 
 
-def finished_seeds(root: Path, dataset: str, backbone: str, seeds: range) -> list[int]:
-    return [seed for seed in seeds if summary_of(root, dataset, backbone, seed) is not None]
+def finished_seeds(
+    root: Path,
+    dataset: str,
+    backbone: str,
+    seeds: range,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[int]:
+    return [
+        seed for seed in seeds
+        if summary_of(root, dataset, backbone, seed, split, expect_hash) is not None
+    ]
 
 
 def pool_pair(loaded, dataset, backbone, seeds, left, right, metric, area=AREA) -> dict:
@@ -640,7 +660,9 @@ These notes are the working source for a 6-page IEEE paper on the shift game. Th
 
 Generated at `{generated}` UTC. {stamp_line()}
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It is not frozen. The test split stays locked. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read. Seed 4 val was stopped on 2026-12-25 and is not the confirmation.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read, stamp `7594e1bc`. Seed 4 val was stopped on 2026-12-25 and is not the confirmation. Stanford Dogs stays in the confirmatory val read and is left out of this test read.
+
+The held-out test read is in progress. Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. A finished test cell below is a partial read. It is not the paper test table until all 40 cells finish. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row.
 
 ## 1. Question
 
@@ -690,7 +712,7 @@ The assignment and the search train the transplant. The deletion reading `ΔD` i
 | Extremal | `baselines/shift_maps.py` `per_environment_extremal` | TorchRay deletion class mask on each environment, then the same reduction |
 | Scorer | `evaluation/run_cell.py` `_score_shift` | One path for every method: top-`a` cut, ROAD deletion, random-mask null, transplant closure |
 | Scores | `evaluation/scores.py` | `shift_drop_matrix`, `null_shift_drops`, `shift_scores`, `transplant_closure` |
-| Data | `evaluation/run_data.py` `shift_sample` | The five shift loaders |
+| Data | `evaluation/run_data.py` `shift_sample` | The five shift loaders. ImageNet-9 test reads `data/imagenet9/bg_challenge/*/val` |
 | Claims | `scripts/gate_shift.py` | Paired bootstrap, framing, method row |
 | These notes | `scripts/shift_paper_notes.py` | Writes this file |
 
@@ -800,7 +822,7 @@ S6 is out. It needs maps from the earlier archived method.
 
 ### 4.4 Splits, seeds, and the gate
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run.
+The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run. The test read uses `n = 200` on ResNet-50 and `n = 64` on ViT-B/16, the same counts as val. The Dogs `n = 64` val confirmation was stopped and is not a test setting.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -829,11 +851,14 @@ PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split 
 # Gate readout
 PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val --expect-hash 7594e1bc
 
+# Partial test readout, finished cells only
+PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split test --expect-hash 9e577f3d
+
 # These notes
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory val read is seeds 1–3. Do not relaunch seed 4. Do not pass `--final`. Do not read the test split.
+The confirmatory val read is seeds 1–3. Do not relaunch seed 4. The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
 
 ## 5. What is finished
 
@@ -901,10 +926,66 @@ def family_s_table(loaded, root: Path) -> list[str]:
     return lines
 
 
+def val_method_row(val_loaded, dataset: str, backbone: str) -> str | None:
+    """The method row the confirmatory val read selected. Test does not re-select it."""
+    done = finished_seeds(VAL, dataset, backbone, CONFIRM_SEEDS)
+    if list(done) != list(CONFIRM_SEEDS):
+        return None
+    return claim_block(val_loaded, dataset, backbone, done)["method"]
+
+
+def test_inventory() -> list[str]:
+    lines = ["| Dataset | Backbone | Seeds finished | n |", "|---|---|---|---|"]
+    for dataset in TEST_DATASETS:
+        for backbone in BACKBONES:
+            done = finished_seeds(VAL, dataset, backbone, TEST_SEEDS, "test", TEST_HASH)
+            n = 200 if backbone == "resnet50" else 64
+            if done:
+                meta = summary_of(VAL, dataset, backbone, done[0], "test", TEST_HASH)
+                if meta is not None and meta.get("n") is not None:
+                    n = int(meta["n"])
+            label = ", ".join(str(s) for s in done) if done else "none"
+            lines.append(f"| {dataset} | {backbone} | {label} | {n} |")
+    return lines
+
+
+def test_claim_table(test_loaded, val_loaded) -> list[str]:
+    lines = [
+        "### Finished test cells, area 5 percent",
+        "",
+        "This table is a partial held-out read. It is not the paper test table until all 40 cells finish. "
+        "The method row is the confirmatory val row for that dataset and backbone. "
+        "Test framing is reported and does not change that row.",
+        "",
+        "| Dataset | Backbone | Seed | Val method row | Test framing | Search − assign, TC | Search − assign, ΔD | "
+        "Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for dataset in TEST_DATASETS:
+        for backbone in BACKBONES:
+            method = val_method_row(val_loaded, dataset, backbone)
+            for seed in finished_seeds(VAL, dataset, backbone, TEST_SEEDS, "test", TEST_HASH):
+                block = claim_block(test_loaded, dataset, backbone, [seed])
+                if method is None:
+                    t = g = d = "missing"
+                    row = "missing"
+                else:
+                    row = method
+                    t = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "attribution_difference", "tc"))
+                    g = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "gap_attribution", "tc"))
+                    d = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "gap_attribution", "delta_d"))
+                lines.append(
+                    f"| {dataset} | {backbone} | {seed} | {row} | {block['framing']} | "
+                    f"{line(block['tc'])} | {line(block['delta_d'])} | {t} | {g} | {d} |"
+                )
+    return lines
+
+
 def main() -> None:
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     val = load_shift_records(VAL, "val", HASH)
     gate = load_shift_records(GATE, "val", HASH)
+    test = load_shift_records(VAL, "test", TEST_HASH)
     parts = [prose(generated)]
     parts.append("Development val cells, seed 0. Stanford Dogs ResNet-50 seed 0 is absent.\n")
     parts.extend(inventory(VAL, range(0, 1)))
@@ -925,6 +1006,19 @@ def main() -> None:
                 left_out.append(f"{dataset} {backbone} seed 4 left out")
     parts.append("\nSeed 4 val, stopped 2026-12-25:\n")
     parts.extend(f"- {item}" for item in left_out)
+    parts.append("\nHeld-out test cells at `9e577f3d`. Stanford Dogs is left out. A missing seed has not finished.\n")
+    parts.extend(test_inventory())
+    missing_test = []
+    for dataset in TEST_DATASETS:
+        for backbone in BACKBONES:
+            for seed in TEST_SEEDS:
+                if summary_of(VAL, dataset, backbone, seed, "test", TEST_HASH) is None:
+                    missing_test.append(f"{dataset} {backbone} seed {seed}")
+    parts.append("\nMissing test cells at `9e577f3d`:\n")
+    if missing_test:
+        parts.extend(f"- {item}" for item in missing_test)
+    else:
+        parts.append("- none")
     parts.append("\n## 6. Confirmatory claims, one cell at a time\n")
     parts.append(
         "This is the claim unit in the plan. A cell whose seed is missing is omitted.\n"
@@ -1003,6 +1097,12 @@ def main() -> None:
     parts.extend(spc_methods_table(val, VAL, range(0, 1)))
     parts.append("\n## 21. What the finished confirmatory cells say\n")
     parts.extend(reading(val, VAL))
+    parts.append("\n## 21b. Partial held-out test read\n")
+    parts.append(
+        "Finished test cells only. The queue is still running. "
+        "Do not take a paper test number from this section until the missing-cell list in section 5 is empty.\n"
+    )
+    parts.extend(test_claim_table(test, val))
     parts.append("""
 ## 22. How to use this in the 6-page paper
 
@@ -1015,9 +1115,9 @@ A 6-page IEEE shape that fits the claims:
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
 4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
 5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. The test split is unread. The plan is not frozen.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. Dogs is left out of this test read. The test read is incomplete until all 40 cells finish.
 
-Claim only what the finished cells support. The search is the method on a group only when that group's framing is "search ahead". ΔD against gap attribution is the deletion reading. The test split is unread. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
+Claim only what the finished cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. A partial test cell is not a paper test result. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
 
 Suggested tables for the paper, all taken from this file after a final regeneration:
 
@@ -1043,10 +1143,10 @@ Do not make:
 - The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
 - The seed-0 planted-patch ResNet-50 search headline as a confirmation.
 - A result from seed 4 val, or from Dogs ResNet-50 seed 0.
-- A test-split result.
+- A test-split result from an unfinished queue, or from the archived `7594e1bc` cells.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S as a rejection test. With five datasets it cannot reject at 0.05.
+- Family S as a rejection test. With five val datasets it cannot reject at 0.05. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
 
 ## 24. Still needed for the paper text
 
@@ -1062,7 +1162,9 @@ The notes now hold the method, the protocol, and the result tables. The draft st
 - Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
 - Stanford Dogs ResNet-50 seed 0 is absent.
 - Seed 4 val was stopped and is not the confirmation.
-- The test split stays locked until the plan is frozen. The user has not signed off the freeze.
+- The plan is frozen. Do not edit `SHIFT_EVAL_PLAN.md`.
+- The test read is incomplete. Paper test records are `results/paper/cells/test/shift/` at `9e577f3d`.
+- Do not use `results/archive/2026-12-28-shift-test-7594e1bc/`.
 
 Regenerate:
 
