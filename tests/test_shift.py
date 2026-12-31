@@ -386,11 +386,26 @@ def test_planted_patch_counterfactual_changes_both_patches_in_place():
 
 
 def test_shift_notes_use_confirmatory_seeds_1_to_3():
-    from scripts.shift_paper_notes import CONFIRM_SEEDS, family_s_table
+    from scripts.shift_paper_notes import (
+        CONFIRM_SEEDS,
+        TEST_DATASETS,
+        TEST_HASH,
+        TEST_SEEDS,
+        family_s_table,
+        test_family_s_table,
+    )
 
     assert list(CONFIRM_SEEDS) == [1, 2, 3]
     lines = family_s_table({}, Path("."))
     assert lines == ["Family S is incomplete. A ResNet-50 confirmatory seed is missing."]
+    assert list(TEST_SEEDS) == [0, 1, 2, 3, 4]
+    assert TEST_HASH == "9e577f3d"
+    assert TEST_DATASETS == ("waterbirds", "imagenet9", "planted_patch", "colored_mnist")
+    test_lines = test_family_s_table({}, Path("."), {})
+    assert test_lines == [
+        "Family S on the test read is incomplete. A ResNet-50 test seed is missing. "
+        "The finished seeds are for writing. The remaining seeds complete this check."
+    ]
 
 
 def test_shift_import_boundary():

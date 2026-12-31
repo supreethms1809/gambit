@@ -1,10 +1,15 @@
-"""Write the shift-paper notes from the finished val records.
+"""Write the shift-paper notes from the finished test records.
 
 Every result number in ``docs/paper/SHIFT_PAPER_NOTES.md`` is printed by this
 script from ``shift.csv.gz``. Do not edit those numbers by hand. Rerun after
 more cells finish:
 
     PYTHONPATH=. python scripts/shift_paper_notes.py
+
+The writing tables are the held-out test cells at ``TEST_HASH``. Confirmatory
+val seeds 1–3 stay in the records and select the method row. They are not the
+writing tables. Ablations stay on the val cells, because the test read ran
+core methods only.
 """
 
 from __future__ import annotations
@@ -157,11 +162,15 @@ def share_flag(loaded, dataset, backbone, seeds, method, column, area=AREA) -> s
     return f"{float(np.mean(flags)):.2f}"
 
 
-def claim_block(loaded, dataset, backbone, seeds, area=AREA) -> dict:
+_SELECT_METHOD = object()
+
+
+def claim_block(loaded, dataset, backbone, seeds, area=AREA, method=_SELECT_METHOD) -> dict:
     tc = pool_pair(loaded, dataset, backbone, seeds, "cdea_shift", "shift_assign", "tc", area)
     delta_d = pool_pair(loaded, dataset, backbone, seeds, "cdea_shift", "shift_assign", "delta_d", area)
     framing = framing_of(tc, delta_d)
-    method = paper_method(framing)
+    if method is _SELECT_METHOD:
+        method = paper_method(framing)
     external = {}
     if method is not None:
         for metric in ("tc", "delta_d", "rn"):
@@ -177,14 +186,20 @@ def line(status: dict) -> str:
     return _fmt_status(status)
 
 
-def inventory(root: Path, seeds: range) -> list[str]:
+def inventory(
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = ["| Dataset | Backbone | Seeds finished | n |", "|---|---|---|---|"]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             n = 200 if backbone == "resnet50" else 64
             if done:
-                meta = summary_of(root, dataset, backbone, done[0])
+                meta = summary_of(root, dataset, backbone, done[0], split, expect_hash)
                 if meta is not None and meta.get("n") is not None:
                     n = int(meta["n"])
             label = ", ".join(str(s) for s in done) if done else "none"
@@ -192,31 +207,60 @@ def inventory(root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def missing_cells(root: Path, seeds: range) -> list[str]:
+def missing_cells(
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     missing = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
             for seed in seeds:
-                if summary_of(root, dataset, backbone, seed) is None:
+                if summary_of(root, dataset, backbone, seed, split, expect_hash) is None:
                     missing.append(f"{dataset} {backbone} seed {seed}")
     return missing
 
 
-def per_seed_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
+def per_seed_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    title: str,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+    method_of=None,
+) -> list[str]:
+    if split == "test":
+        unit = (
+            "The writing claim unit is one finished test cell: one dataset, one backbone, one seed. "
+            "The method row is the confirmatory val row for that dataset and backbone. "
+            "Test framing is reported and does not change that row. "
+            "Images are paired by index. Ahead, behind, and level are the plan's interval rule."
+        )
+    else:
+        unit = (
+            "The plan's val claim unit is one cell: one dataset, one backbone, one seed. "
+            "Images are paired by index. Ahead, behind, and level are the plan's interval rule."
+        )
     lines = [
         f"### {title}",
         "",
-        "The plan's val claim unit is one cell: one dataset, one backbone, one seed. "
-        "Images are paired by index. Ahead, behind, and level are the plan's interval rule.",
+        unit,
         "",
         "| Dataset | Backbone | Seed | Framing | Method row | Search − assign, TC | Search − assign, ΔD | "
         "Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            for seed in finished_seeds(root, dataset, backbone, seeds):
-                block = claim_block(loaded, dataset, backbone, [seed])
+            for seed in finished_seeds(root, dataset, backbone, seeds, split, expect_hash):
+                if method_of is None:
+                    block = claim_block(loaded, dataset, backbone, [seed])
+                else:
+                    block = claim_block(loaded, dataset, backbone, [seed], method=method_of(dataset, backbone))
                 ext = block["external"]
                 t = line(ext[("tc", "attribution_difference")]) if ext else "missing"
                 g = line(ext[("tc", "gap_attribution")]) if ext else "missing"
@@ -228,12 +272,28 @@ def per_seed_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
     return lines
 
 
-def claim_table(loaded, root: Path, seeds: range, title: str, area: float = AREA,
-                unit: str = "val") -> list[str]:
+def claim_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    title: str,
+    area: float = AREA,
+    unit: str = "val",
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+    method_of=None,
+) -> list[str]:
     if unit == "gate":
         caption = (
             "Images are paired by index and concatenated across the two gate seeds. "
             "The plan pools seeds 0 and 1 on the gate cells."
+        )
+    elif unit == "test":
+        caption = (
+            "Images are paired by index and concatenated across the finished test seeds named in the row. "
+            "This pool is a writing summary of the finished seeds. Remaining seeds are for the final statistics. "
+            "The method row is the confirmatory val row. Test framing is reported and does not change that row."
         )
     else:
         caption = (
@@ -249,12 +309,15 @@ def claim_table(loaded, root: Path, seeds: range, title: str, area: float = AREA
         "|---|---|---|---|---|---|---|",
     ]
     blocks = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
-            block = claim_block(loaded, dataset, backbone, done, area)
+            if method_of is None:
+                block = claim_block(loaded, dataset, backbone, done, area)
+            else:
+                block = claim_block(loaded, dataset, backbone, done, area, method=method_of(dataset, backbone))
             blocks.append((dataset, backbone, block))
             seed_label = ",".join(str(s) for s in done)
             lines.append(
@@ -270,6 +333,9 @@ def claim_table(loaded, root: Path, seeds: range, title: str, area: float = AREA
     for dataset, backbone, block in blocks:
         method = block["method"]
         ext = block["external"]
+        if not ext:
+            lines.append(f"| {dataset} | {backbone} | {method} | missing | missing | missing | missing | missing | missing |")
+            continue
         lines.append(
             f"| {dataset} | {backbone} | {method} | {line(ext[('tc', 'attribution_difference')])} | "
             f"{line(ext[('tc', 'gap_attribution')])} | {line(ext[('delta_d', 'attribution_difference')])} | "
@@ -291,7 +357,15 @@ def claim_table(loaded, root: Path, seeds: range, title: str, area: float = AREA
     return lines
 
 
-def means_table(loaded, root: Path, seeds: range, area: float) -> list[str]:
+def means_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    area: float,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = [
         f"Means at area {area:g}. Each entry is the mean over the pooled images of the finished seeds.",
         "",
@@ -299,9 +373,9 @@ def means_table(loaded, root: Path, seeds: range, area: float) -> list[str]:
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     scores = SCORES + ("role_sep",)
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
             for method in CORE:
@@ -334,12 +408,19 @@ def ablation_table(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def diagnostic_lines(loaded, root: Path, seeds: range) -> list[str]:
+def diagnostic_lines(
+    loaded,
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = ["| Dataset | Backbone | Seeds | Mean same_as_init | Mean overshoot |",
              "|---|---|---|---|---|"]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
             stay = pool_column(loaded, dataset, backbone, done, "cdea_shift", "same_as_init")
@@ -350,7 +431,15 @@ def diagnostic_lines(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def mass_table(loaded, root: Path, seeds: range) -> list[str]:
+def mass_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+    method_of=None,
+) -> list[str]:
     lines = [
         "Construction masses of the method row at area 5%. "
         "A transplant that copies the background can put shortcut mass on the background; the plan says the text states that.",
@@ -358,12 +447,15 @@ def mass_table(loaded, root: Path, seeds: range) -> list[str]:
         "| Dataset | Backbone | Seeds | Method row | Shortcut mass on background | Robust mass on foreground | Random-mask background mass |",
         "|---|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
-            block = claim_block(loaded, dataset, backbone, done)
+            if method_of is None:
+                block = claim_block(loaded, dataset, backbone, done)
+            else:
+                block = claim_block(loaded, dataset, backbone, done, method=method_of(dataset, backbone))
             method = block["method"]
             if method is None:
                 continue
@@ -378,7 +470,14 @@ def mass_table(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def runtime_table(loaded, root: Path, seeds: range) -> list[str]:
+def runtime_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = [
         "Mean seconds per image at area 5%, pooled over the finished seeds. "
         "The cell records one time per method row.",
@@ -386,9 +485,9 @@ def runtime_table(loaded, root: Path, seeds: range) -> list[str]:
         "| Dataset | Backbone | Method | Seconds per image | Failed share | Constant share |",
         "|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
             for method in CORE:
@@ -403,7 +502,17 @@ def runtime_table(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def area_table(loaded, root: Path, seeds: range, area: float, label: str) -> list[str]:
+def area_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    area: float,
+    label: str,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+    method_of=None,
+) -> list[str]:
     lines = [
         f"### Area {label} percent",
         "",
@@ -411,12 +520,15 @@ def area_table(loaded, root: Path, seeds: range, area: float, label: str) -> lis
         "Method-row TC − attribution difference | Method-row ΔD − gap attribution |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
-            block = claim_block(loaded, dataset, backbone, done, area)
+            if method_of is None:
+                block = claim_block(loaded, dataset, backbone, done, area)
+            else:
+                block = claim_block(loaded, dataset, backbone, done, area, method=method_of(dataset, backbone))
             ext = block["external"]
             t = line(ext[("tc", "attribution_difference")]) if ext else "missing"
             d = line(ext[("delta_d", "gap_attribution")]) if ext else "missing"
@@ -427,19 +539,28 @@ def area_table(loaded, root: Path, seeds: range, area: float, label: str) -> lis
     return lines
 
 
-def accuracy_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
+def accuracy_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    title: str,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
+    split_word = "test" if split == "test" else "val"
     lines = [
         f"### {title}",
         "",
-        "Accuracy is the share of scored val images whose predicted class matches the label. "
+        f"Accuracy is the share of scored {split_word} images whose predicted class matches the label. "
         "It is a property of the checkpoint and the drawn images, not of the explanation.",
         "",
         "| Dataset | Backbone | Seeds | Accuracy | n |",
         "|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
             flags = []
@@ -456,7 +577,15 @@ def accuracy_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
     return lines
 
 
-def d2_d4_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
+def d2_d4_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    title: str,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = [
         f"### {title}",
         "",
@@ -467,9 +596,9 @@ def d2_d4_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
         "| Dataset | Backbone | Seed | Soft−hard R | Soft−hard S | D2 | ΔD − translated | D4 |",
         "|---|---|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            for seed in finished_seeds(root, dataset, backbone, seeds):
+            for seed in finished_seeds(root, dataset, backbone, seeds, split, expect_hash):
                 rows = loaded.get((dataset, backbone, seed, AREA), {}).get("cdea_shift", {})
                 shr, shs, d4 = [], [], []
                 for row in rows.values():
@@ -495,20 +624,32 @@ def d2_d4_table(loaded, root: Path, seeds: range, title: str) -> list[str]:
     return lines
 
 
-def floor_table(loaded, root: Path, seeds: range) -> list[str]:
+def floor_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    datasets=DATASETS,
+    split: str = "val",
+    expect_hash: str = HASH,
+    method_of=None,
+) -> list[str]:
+    pool = "finished test seeds pooled" if split == "test" else "finished confirmatory seeds pooled"
     lines = [
-        "Method row minus `random_floor` at area 5 percent, finished confirmatory seeds pooled. "
+        f"Method row minus `random_floor` at area 5 percent, {pool}. "
         "This is a sanity check. It is not a claim in the plan.",
         "",
         "| Dataset | Backbone | Seeds | Method row | TC − random floor | ΔD − random floor |",
         "|---|---|---|---|---|---|",
     ]
-    for dataset in DATASETS:
+    for dataset in datasets:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, seeds)
+            done = finished_seeds(root, dataset, backbone, seeds, split, expect_hash)
             if not done:
                 continue
-            block = claim_block(loaded, dataset, backbone, done)
+            if method_of is None:
+                block = claim_block(loaded, dataset, backbone, done)
+            else:
+                block = claim_block(loaded, dataset, backbone, done, method=method_of(dataset, backbone))
             method = block["method"]
             if method is None:
                 continue
@@ -520,7 +661,13 @@ def floor_table(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def spc_methods_table(loaded, root: Path, seeds: range) -> list[str]:
+def spc_methods_table(
+    loaded,
+    root: Path,
+    seeds: range,
+    split: str = "val",
+    expect_hash: str = HASH,
+) -> list[str]:
     lines = [
         "Planted-patch `SPC@5%` of every core method. The claim reports the method row. "
         "The other rows show whether a higher mass score belongs to a comparator.",
@@ -529,7 +676,7 @@ def spc_methods_table(loaded, root: Path, seeds: range) -> list[str]:
         "|---|---|---|---|",
     ]
     for backbone in BACKBONES:
-        done = finished_seeds(root, "planted_patch", backbone, seeds)
+        done = finished_seeds(root, "planted_patch", backbone, seeds, split, expect_hash)
         if not done:
             continue
         for method in CORE:
@@ -538,14 +685,17 @@ def spc_methods_table(loaded, root: Path, seeds: range) -> list[str]:
     return lines
 
 
-def reading(loaded, root: Path) -> list[str]:
-    """Qualitative reading. Counts come from the same claim function as the tables."""
+def reading(loaded, root: Path, val_loaded) -> list[str]:
+    """Qualitative reading of the finished test cells. Method row comes from confirmatory val."""
     lines = []
     per_seed = []
-    for dataset in DATASETS:
+    for dataset in TEST_DATASETS:
         for backbone in BACKBONES:
-            for seed in finished_seeds(root, dataset, backbone, CONFIRM_SEEDS):
-                per_seed.append((dataset, backbone, seed, claim_block(loaded, dataset, backbone, [seed])))
+            method = val_method_row(val_loaded, dataset, backbone)
+            for seed in finished_seeds(root, dataset, backbone, TEST_SEEDS, "test", TEST_HASH):
+                per_seed.append(
+                    (dataset, backbone, seed, claim_block(loaded, dataset, backbone, [seed], method=method))
+                )
     search_cells = [f"{d} {b} seed {s}" for d, b, s, block in per_seed if block["framing"] == "search ahead"]
     t_hold = []
     t_fail = []
@@ -562,40 +712,54 @@ def reading(loaded, root: Path) -> list[str]:
             d_behind.append(label)
 
     groups = []
-    for dataset in DATASETS:
+    for dataset in TEST_DATASETS:
         for backbone in BACKBONES:
-            done = finished_seeds(root, dataset, backbone, CONFIRM_SEEDS)
+            done = finished_seeds(root, dataset, backbone, TEST_SEEDS, "test", TEST_HASH)
             if done:
-                groups.append((dataset, backbone, done, claim_block(loaded, dataset, backbone, done)))
+                method = val_method_row(val_loaded, dataset, backbone)
+                groups.append((dataset, backbone, done, claim_block(loaded, dataset, backbone, done, method=method)))
     search_groups = [f"{d} {b} (seeds {','.join(map(str, done))})"
                      for d, b, done, block in groups if block["framing"] == "search ahead"]
-    assign_kept = [f"{d} {b}" for d, b, done, block in groups if block["framing"] != "search ahead"]
+    val_search = [
+        f"{dataset} {backbone}"
+        for dataset in TEST_DATASETS
+        for backbone in BACKBONES
+        if val_method_row(val_loaded, dataset, backbone) == "cdea_shift"
+    ]
+    val_assign = [
+        f"{dataset} {backbone}"
+        for dataset in TEST_DATASETS
+        for backbone in BACKBONES
+        if val_method_row(val_loaded, dataset, backbone) == "shift_assign"
+    ]
 
     lines.append(
-        f"Finished confirmatory cells: {len(per_seed)}. "
-        f"The search is the headline on {len(search_cells)} of those cells: "
+        f"Finished test cells: {len(per_seed)} of 40. "
+        f"Test framing is search ahead on {len(search_cells)} of those cells: "
         + (", ".join(search_cells) if search_cells else "none")
         + "."
     )
     lines.append(
-        f"Pooled over the finished confirmatory seeds of each group, the search is the headline on "
-        f"{len(search_groups)} of {len(groups)} dataset-backbone groups: "
-        + (", ".join(search_groups) if search_groups else "none")
+        "The method row is the confirmatory val row. The search is that row on: "
+        + (", ".join(val_search) if val_search else "none")
+        + ". The assignment is that row on: "
+        + (", ".join(val_assign) if val_assign else "none")
         + "."
     )
     lines.append(
-        "On the pooled confirmatory groups the assignment stays the method row on: "
-        + (", ".join(assign_kept) if assign_kept else "none")
-        + "."
+        f"Pooled over the finished test seeds of each group, test framing is search ahead on "
+        f"{len(search_groups)} of {len(groups)} dataset-backbone groups: "
+        + (", ".join(search_groups) if search_groups else "none")
+        + ". That test framing does not re-select the method row."
     )
     lines.append(
         f"The transplant claim, method-row TC minus attribution difference ahead of 0, holds on "
-        f"{len(t_hold)} of {len(per_seed)} finished confirmatory cells."
+        f"{len(t_hold)} of {len(per_seed)} finished test cells."
         + ("" if not t_fail else " It does not hold on: " + ", ".join(t_fail) + ".")
     )
     lines.append(
         "The deletion reading against gap attribution is behind on: "
-        + (", ".join(d_behind) if d_behind else "none of the finished confirmatory cells")
+        + (", ".join(d_behind) if d_behind else "none of the finished test cells")
         + ". The plan reports that comparison. A loss there leaves F and T unchanged."
     )
     floor_tc_fail = []
@@ -612,33 +776,34 @@ def reading(loaded, root: Path) -> list[str]:
         if dd.get("relation") != "ahead":
             floor_dd_fail.append(f"{label} ({dd.get('relation')})")
     lines.append(
-        "Against the random floor on TC, the method row is ahead on every finished confirmatory group."
+        "Against the random floor on TC, the method row is ahead on every finished test group."
         if not floor_tc_fail
         else "Against the random floor on TC, the method row is not ahead on: " + ", ".join(floor_tc_fail) + "."
     )
     lines.append(
         "Against the random floor on ΔD, the method row is not ahead on: "
-        + (", ".join(floor_dd_fail) if floor_dd_fail else "none of the finished confirmatory groups")
+        + (", ".join(floor_dd_fail) if floor_dd_fail else "none of the finished test groups")
         + "."
     )
-    missing = missing_cells(root, CONFIRM_SEEDS)
+    missing = missing_cells(root, TEST_SEEDS, TEST_DATASETS, "test", TEST_HASH)
     if missing:
         lines.append(
-            "These confirmatory cells are absent from the tables: " + "; ".join(missing) + "."
+            "These test cells are still missing, so the tables are a writing read of the finished seeds: "
+            + "; ".join(missing)
+            + "."
         )
     else:
-        lines.append("Confirmatory seeds 1–3 are complete on every dataset and backbone.")
-    if summary_of(root, "stanford_dogs", "resnet50", 0) is None:
-        lines.append("Stanford Dogs ResNet-50 seed 0 is absent from the development read.")
+        lines.append("All 40 test cells are finished.")
+    lines.append("Stanford Dogs is left out of this test read.")
     return lines
 
 
 def stamp_line() -> str:
     sample = None
-    for dataset in DATASETS:
+    for dataset in TEST_DATASETS:
         for backbone in BACKBONES:
-            for seed in range(0, 5):
-                sample = summary_of(VAL, dataset, backbone, seed)
+            for seed in TEST_SEEDS:
+                sample = summary_of(VAL, dataset, backbone, seed, "test", TEST_HASH)
                 if sample is not None:
                     break
             if sample is not None:
@@ -646,9 +811,9 @@ def stamp_line() -> str:
         if sample is not None:
             break
     if sample is None:
-        return "No finished val summary at the current stamp."
+        return "No finished test summary at the current stamp."
     return (
-        f"Records counted here carry method hash `{sample['method_code_hash']}` "
+        f"Test records counted here carry method hash `{sample['method_code_hash']}` "
         f"and knobs hash `{sample['knobs_hash']}`, model source `{sample.get('model_source')}`."
     )
 
@@ -660,9 +825,9 @@ These notes are the working source for a 6-page IEEE paper on the shift game. Th
 
 Generated at `{generated}` UTC. {stamp_line()}
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read, stamp `7594e1bc`. Seed 4 val was stopped on 2026-12-25 and is not the confirmation. Stanford Dogs stays in the confirmatory val read and is left out of this test read.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. The writing tables in this file are the held-out test cells. Confirmatory val seeds 1–3 selected the method row. Those val result tables are left out of this writing source so they are not mixed with the test read. Stanford Dogs stays in that val selection and is left out of this test read.
 
-The held-out test read is in progress. Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. A finished test cell below is a partial read. It is not the paper test table until all 40 cells finish. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row.
+Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. Finished test seeds are enough to write from. Remaining seeds are for the final statistics. Until all 40 cells finish, these tables are the finished test cells, not the complete paper test table. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row. Ablations stay on the val cells.
 
 ## 1. Question
 
@@ -765,11 +930,11 @@ The scorer does not read which method produced the map.
 |---|---|---|---|
 | Waterbirds | id, ood | Background land or water; the bird stays | In-distribution is the background the training correlation pairs with the label |
 | ImageNet-9 | original, mixed-same, mixed-rand | Background mixed | No foreground mask |
-| Stanford Dogs | id plus 3 restyled views | Background restyled outside the box | Styles are k-means over train images only. The dog inside the box is untouched |
+| Stanford Dogs | id plus 3 restyled views | Background restyled outside the box | Confirmatory val only. Left out of this test read |
 | Planted-patch CIFAR-10 | present, moved, removed | Class-tied hue patch A and neutral checker B | Patch is 32 px. SPC is mass on A minus mass on B. The classifier trains on `present` only |
 | ColoredMNIST | id, ood1, ood2 | Digit recoloured to hues `label+1` and `label+2` | Non-spatial. Train correlation is 0.9. `R` and `S` compete for the same pixels |
 
-Models: ResNet-50 and ViT-B/16, paper checkpoints, ImageNet initialisation, 15 epochs, checkpoint selected on val balanced accuracy. Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST are full fine-tunes at learning rate `1e-4`. Stanford Dogs is an ImageNet linear probe at learning rate `1e-3`. Waterbirds training is class-balanced. A val cell is 200 images on ResNet-50 and 64 on ViT-B/16. The grid is 7×7 on ResNet-50 and 14×14 on ViT-B/16. Images are 224. The runs used the GH200.
+Models: ResNet-50 and ViT-B/16, paper checkpoints, ImageNet initialisation, 15 epochs, checkpoint selected on val balanced accuracy. Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST are full fine-tunes at learning rate `1e-4`. Stanford Dogs is an ImageNet linear probe at learning rate `1e-3`. Waterbirds training is class-balanced. A test cell is 200 images on ResNet-50 and 64 on ViT-B/16, the same counts as val. The grid is 7×7 on ResNet-50 and 14×14 on ViT-B/16. Images are 224. The runs used the GH200.
 
 | Knob | Value |
 |---|---|
@@ -792,9 +957,9 @@ COCO-on-Places, `r2r`, RISE, worst-group accuracy, the decomposition game, the c
 
 Core rows: `shift_assign`, `cdea_shift`, `gap_attribution`, `attribution_difference`, `spray`, `extremal_shift`, `random_floor`.
 
-The finished cells also contain a Grad-CAM and integrated-gradients learning-rate grid: `cdea_shift@gradcam_lr0.05_t100`, `cdea_shift@gradcam_lr0.2_t100`, `cdea_shift@ig_lr0.05_t100`, `cdea_shift@ig_lr0.2_t100`. Those rows are not paper rows. They still start from the assignment, because their init stays `evidence`. The default search uses the assignment start, `T = 100`, and learning rate 0.1. There is no configuration search.
+The val cells also contain a Grad-CAM and integrated-gradients learning-rate grid: `cdea_shift@gradcam_lr0.05_t100`, `cdea_shift@gradcam_lr0.2_t100`, `cdea_shift@ig_lr0.05_t100`, `cdea_shift@ig_lr0.2_t100`. Those rows are not paper rows. The test cells ran the core methods only. The default search uses the assignment start, `T = 100`, and learning rate 0.1. There is no configuration search.
 
-Ablations S1–S5, S7, and S8 run on Waterbirds and planted-patch ResNet-50.
+Ablations S1–S5, S7, and S8 run on Waterbirds and planted-patch ResNet-50 val cells. The test read did not rerun them.
 
 | Ablation | Change |
 |---|---|
@@ -820,9 +985,11 @@ S6 is out. It needs maps from the earlier archived method.
 | Planted mass | `SPC@a` | On planted-patch: mass of `M_S` on A minus mass on B | Claim P. Reported |
 | Construction | background and foreground masses | Shortcut mass on background, robust mass on foreground | Descriptive |
 
-### 4.4 Splits, seeds, and the gate
+### 4.4 Splits, seeds, and the method row
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run. The test read uses `n = 200` on ResNet-50 and `n = 64` on ViT-B/16, the same counts as val. The Dogs `n = 64` val confirmation was stopped and is not a test setting.
+The writing tables are the held-out test cells: Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST, both backbones, seeds 0–4, stamp `9e577f3d` / `38f5d7c0`. A test cell is 200 images on ResNet-50 and 64 on ViT-B/16. Stanford Dogs is left out of this test read.
+
+The method row of a dataset and backbone is the row that confirmatory val framing selected on seeds 1–3, stamp `7594e1bc`. The test read does not re-select it. Test framing is reported beside that row.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -833,9 +1000,9 @@ Ahead means the paired difference has its 95 percent bootstrap interval above 0,
 | D, deletion | Method row minus each comparator, on ΔD at 5 percent | Reported. A loss to gap attribution does not fail F or T |
 | P, planted mass | SPC of the method row | Reported on planted-patch |
 
-The method row is the search only when F is "search ahead". Otherwise it is the assignment.
+The method row is the search only when confirmatory val F is "search ahead". Otherwise it is the assignment.
 
-On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S is the Wilcoxon over the five ResNet-50 datasets, using the confirmatory seeds. It is a consistency check. With five datasets it cannot reject at 0.05.
+On a test cell the resample unit is the images of that cell. Family S on this test read is the Wilcoxon over the four ResNet-50 datasets. It is a consistency check. With four datasets it cannot reject at 0.05.
 
 ### 4.5 Commands
 
@@ -845,20 +1012,15 @@ source /home/sureshm/anaconda3/etc/profile.d/conda.sh && conda activate gambitEn
 # One val smoke cell, fast knobs. Fast knobs never satisfy a gate cell.
 PYTHONPATH=. python scripts/paper_run.py --game shift --dataset waterbirds --backbone resnet50 --seed 0 --split val --n 1 --methods core --fast --model-source smoke
 
-# Development readout
-PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split val --expect-hash 7594e1bc
-
-# Gate readout
-PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val --expect-hash 7594e1bc
-
-# Partial test readout, finished cells only
+# Test readout, finished cells only. That script picks the method row from the test cell's own framing.
+# These notes use the confirmatory val row, as the frozen plan requires.
 PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split test --expect-hash 9e577f3d
 
 # These notes
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory val read is seeds 1–3. Do not relaunch seed 4. The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
+The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
 
 ## 5. What is finished
 
@@ -934,177 +1096,154 @@ def val_method_row(val_loaded, dataset: str, backbone: str) -> str | None:
     return claim_block(val_loaded, dataset, backbone, done)["method"]
 
 
-def test_inventory() -> list[str]:
-    lines = ["| Dataset | Backbone | Seeds finished | n |", "|---|---|---|---|"]
-    for dataset in TEST_DATASETS:
-        for backbone in BACKBONES:
-            done = finished_seeds(VAL, dataset, backbone, TEST_SEEDS, "test", TEST_HASH)
-            n = 200 if backbone == "resnet50" else 64
-            if done:
-                meta = summary_of(VAL, dataset, backbone, done[0], "test", TEST_HASH)
-                if meta is not None and meta.get("n") is not None:
-                    n = int(meta["n"])
-            label = ", ".join(str(s) for s in done) if done else "none"
-            lines.append(f"| {dataset} | {backbone} | {label} | {n} |")
-    return lines
-
-
-def test_claim_table(test_loaded, val_loaded) -> list[str]:
+def test_family_s_table(loaded, root: Path, val_loaded) -> list[str]:
+    """Family S on the test read: Wilcoxon over the four ResNet-50 datasets."""
     lines = [
-        "### Finished test cells, area 5 percent",
+        "Family S on this test read averages the paired transplant difference over the finished test seeds "
+        "inside each ResNet-50 dataset, then applies the two-sided Wilcoxon signed-rank test across the four datasets. "
+        "With four datasets the smallest two-sided p is 0.125, so this check cannot reject at 0.05. "
+        "It does not gate claim T.",
         "",
-        "This table is a partial held-out read. It is not the paper test table until all 40 cells finish. "
-        "The method row is the confirmatory val row for that dataset and backbone. "
-        "Test framing is reported and does not change that row.",
-        "",
-        "| Dataset | Backbone | Seed | Val method row | Test framing | Search − assign, TC | Search − assign, ΔD | "
-        "Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| Comparison | Wins | Median difference | Wilcoxon p | n |",
+        "|---|---|---|---|---|",
     ]
-    for dataset in TEST_DATASETS:
-        for backbone in BACKBONES:
-            method = val_method_row(val_loaded, dataset, backbone)
-            for seed in finished_seeds(VAL, dataset, backbone, TEST_SEEDS, "test", TEST_HASH):
-                block = claim_block(test_loaded, dataset, backbone, [seed])
-                if method is None:
-                    t = g = d = "missing"
-                    row = "missing"
-                else:
-                    row = method
-                    t = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "attribution_difference", "tc"))
-                    g = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "gap_attribution", "tc"))
-                    d = line(pool_pair(test_loaded, dataset, backbone, [seed], method, "gap_attribution", "delta_d"))
-                lines.append(
-                    f"| {dataset} | {backbone} | {seed} | {row} | {block['framing']} | "
-                    f"{line(block['tc'])} | {line(block['delta_d'])} | {t} | {g} | {d} |"
-                )
+    means = []
+    for other in ("attribution_difference", "gap_attribution"):
+        diffs = []
+        labels = []
+        for dataset in TEST_DATASETS:
+            done = finished_seeds(root, dataset, "resnet50", TEST_SEEDS, "test", TEST_HASH)
+            if list(done) != list(TEST_SEEDS):
+                return [
+                    "Family S on the test read is incomplete. A ResNet-50 test seed is missing. "
+                    "The finished seeds are for writing. The remaining seeds complete this check.",
+                ]
+            method = val_method_row(val_loaded, dataset, "resnet50")
+            if method is None:
+                return ["Family S is incomplete. A method row is missing."]
+            value = mean_pair(loaded, dataset, "resnet50", done, method, other, "tc")
+            if value is None:
+                return ["Family S is incomplete. A transplant comparison is missing."]
+            diffs.append(value)
+            labels.append(dataset)
+        wins = sum(1 for value in diffs if value > 0)
+        test = wilcoxon_signed_rank(diffs)
+        median = float(np.median(diffs))
+        lines.append(
+            f"| method row TC − {other} | {wins}/4 | {median:.2f} | {test['p']:.4f} | {int(test['n'])} |"
+        )
+        means.append(
+            f"Dataset means against {other}: "
+            + ", ".join(f"{name} {value:.2f}" for name, value in zip(labels, diffs))
+            + "."
+        )
+    lines.append("")
+    lines.extend(means)
     return lines
 
 
 def main() -> None:
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
     val = load_shift_records(VAL, "val", HASH)
-    gate = load_shift_records(GATE, "val", HASH)
     test = load_shift_records(VAL, "test", TEST_HASH)
+
+    def method_of(dataset: str, backbone: str) -> str | None:
+        return val_method_row(val, dataset, backbone)
+
+    test_kw = dict(
+        datasets=TEST_DATASETS,
+        split="test",
+        expect_hash=TEST_HASH,
+    )
     parts = [prose(generated)]
-    parts.append("Development val cells, seed 0. Stanford Dogs ResNet-50 seed 0 is absent.\n")
-    parts.extend(inventory(VAL, range(0, 1)))
-    parts.append("\nConfirmatory val cells, seeds 1–3. A missing seed is a cell that has not finished.\n")
-    parts.extend(inventory(VAL, CONFIRM_SEEDS))
-    missing = missing_cells(VAL, range(0, 1)) + missing_cells(VAL, CONFIRM_SEEDS)
-    parts.append("\nMissing development or confirmatory val cells at this stamp:\n")
-    if missing:
-        parts.extend(f"- {item}" for item in missing)
-    else:
-        parts.append("- none")
-    left_out = []
-    for dataset in DATASETS:
-        for backbone in BACKBONES:
-            if summary_of(VAL, dataset, backbone, 4) is not None:
-                left_out.append(f"{dataset} {backbone} seed 4 finished and is not the confirmation")
-            else:
-                left_out.append(f"{dataset} {backbone} seed 4 left out")
-    parts.append("\nSeed 4 val, stopped 2026-12-25:\n")
-    parts.extend(f"- {item}" for item in left_out)
-    parts.append("\nHeld-out test cells at `9e577f3d`. Stanford Dogs is left out. A missing seed has not finished.\n")
-    parts.extend(test_inventory())
-    missing_test = []
-    for dataset in TEST_DATASETS:
-        for backbone in BACKBONES:
-            for seed in TEST_SEEDS:
-                if summary_of(VAL, dataset, backbone, seed, "test", TEST_HASH) is None:
-                    missing_test.append(f"{dataset} {backbone} seed {seed}")
+    parts.append(
+        "Held-out test cells at `9e577f3d`. Stanford Dogs is left out. "
+        "A missing seed has not finished. Finished seeds are the writing read. "
+        "Remaining seeds are for the final statistics.\n"
+    )
+    parts.extend(inventory(VAL, TEST_SEEDS, **test_kw))
+    missing_test = missing_cells(VAL, TEST_SEEDS, TEST_DATASETS, "test", TEST_HASH)
     parts.append("\nMissing test cells at `9e577f3d`:\n")
     if missing_test:
         parts.extend(f"- {item}" for item in missing_test)
     else:
         parts.append("- none")
-    parts.append("\n## 6. Confirmatory claims, one cell at a time\n")
+    parts.append("\nMethod row selected on confirmatory val seeds 1–3. The test tables do not re-select it.\n")
+    parts.append("| Dataset | Backbone | Val method row |")
+    parts.append("|---|---|---|")
+    for dataset in TEST_DATASETS:
+        for backbone in BACKBONES:
+            row = method_of(dataset, backbone) or "missing"
+            parts.append(f"| {dataset} | {backbone} | {row} |")
+    parts.append("\n## 6. Test claims, one cell at a time\n")
     parts.append(
-        "This is the claim unit in the plan. A cell whose seed is missing is omitted.\n"
+        "This is the writing claim unit. A cell whose seed is missing is omitted. "
+        "The method row is the confirmatory val row.\n"
     )
-    parts.extend(per_seed_table(val, VAL, CONFIRM_SEEDS, "Finished confirmatory cells, area 5 percent"))
-    parts.append("\n## 7. Confirmatory claims, seeds 1–3 pooled\n")
+    parts.extend(
+        per_seed_table(
+            test, VAL, TEST_SEEDS, "Finished test cells, area 5 percent",
+            method_of=method_of, **test_kw,
+        )
+    )
+    parts.append("\n## 7. Test claims, finished seeds pooled\n")
     parts.append(
-        "This pool is the confirmatory val summary. Seeds 1–3 are complete on every dataset and backbone.\n"
+        "This pool is the writing summary of the finished test seeds. "
+        "Remaining seeds complete the statistics.\n"
     )
-    parts.extend(claim_table(val, VAL, CONFIRM_SEEDS, "Seeds 1–3 pooled, area 5 percent"))
-    parts.append("\n## 7b. Family S, ResNet-50, seeds 1–3\n")
-    parts.extend(family_s_table(val, VAL))
-    parts.append("\n## 8. Development claims\n")
-    parts.append(
-        "Seed 0 motivated the claim split. These rows are not a confirmation.\n"
+    parts.extend(
+        claim_table(
+            test, VAL, TEST_SEEDS, "Finished test seeds pooled, area 5 percent",
+            unit="test", method_of=method_of, **test_kw,
+        )
     )
-    parts.extend(per_seed_table(val, VAL, range(0, 1), "Seed 0 cells, area 5 percent"))
-    parts.append("")
-    parts.extend(claim_table(val, VAL, range(0, 1), "Seed 0, area 5 percent"))
-    parts.append("\n## 9. Gate cells\n")
-    parts.append(
-        "Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent. "
-        "These cells are the development gate, not the confirmatory val read. The plan pools the two gate seeds.\n"
-    )
-    parts.extend(claim_table(gate, GATE, range(0, 2), "Gate, seeds 0 and 1 pooled, area 5 percent", unit="gate"))
-    parts.append("\n## 10. Method means, confirmatory seeds, area 5 percent\n")
-    parts.extend(means_table(val, VAL, CONFIRM_SEEDS, 0.05))
-    parts.append("\n## 11. Method means, seed 0, area 5 percent\n")
-    parts.extend(means_table(val, VAL, range(0, 1), 0.05))
-    parts.append("\n## 12. Other areas, confirmatory seeds\n")
+    parts.append("\n## 7b. Family S, ResNet-50, test read\n")
+    parts.extend(test_family_s_table(test, VAL, val))
+    parts.append("\n## 8. Method means, finished test seeds, area 5 percent\n")
+    parts.extend(means_table(test, VAL, TEST_SEEDS, 0.05, **test_kw))
+    parts.append("\n## 9. Other areas, finished test seeds\n")
     parts.append(
         "Areas 10 and 25 percent are reported. They are not a repair of the 5 percent comparison. "
         "A search-ahead label at 25 percent does not change the 5 percent method row.\n"
     )
-    parts.extend(area_table(val, VAL, CONFIRM_SEEDS, 0.10, "10"))
+    parts.extend(area_table(test, VAL, TEST_SEEDS, 0.10, "10", method_of=method_of, **test_kw))
     parts.append("")
-    parts.extend(area_table(val, VAL, CONFIRM_SEEDS, 0.25, "25"))
-    parts.append("\n## 13. Ablations\n")
-    parts.append("Confirmatory seeds that have finished, then seed 0.\n")
+    parts.extend(area_table(test, VAL, TEST_SEEDS, 0.25, "25", method_of=method_of, **test_kw))
+    parts.append("\n## 10. Ablations\n")
+    parts.append(
+        "Ablations stay on the val cells. The test read ran core methods only. "
+        "These rows are not test results. Confirmatory val seeds, then seed 0.\n"
+    )
     parts.extend(ablation_table(val, VAL, CONFIRM_SEEDS))
     parts.append("")
     parts.extend(ablation_table(val, VAL, range(0, 1)))
-    parts.append("\n## 14. Search diagnostics\n")
+    parts.append("\n## 11. Search diagnostics, finished test seeds\n")
     parts.append(
         "`same_as_init` is the share of images whose final top cells equal the step-0 plan's top cells. "
         "That is D9. It is not the same bit as the keep-assignment test, which compares payoffs. "
         "`overshoot_share` is the share of the transplant payoff that comes from crossing past the other environment's score. "
         "That is D3. Both are defined for `cdea_shift` only.\n"
     )
-    parts.append("Confirmatory seeds:\n")
-    parts.extend(diagnostic_lines(val, VAL, CONFIRM_SEEDS))
-    parts.append("\nSeed 0:\n")
-    parts.extend(diagnostic_lines(val, VAL, range(0, 1)))
-    parts.append("\n## 15. Construction masses, confirmatory seeds\n")
-    parts.extend(mass_table(val, VAL, CONFIRM_SEEDS))
-    parts.append("\n## 16. Runtime and failed rows, confirmatory seeds\n")
-    parts.extend(runtime_table(val, VAL, CONFIRM_SEEDS))
-    parts.append("\n## 17. Model accuracy on the scored val images\n")
-    parts.extend(accuracy_table(val, VAL, CONFIRM_SEEDS, "Confirmatory seeds"))
-    parts.append("")
-    parts.extend(accuracy_table(val, VAL, range(0, 1), "Seed 0"))
-    parts.append("\n## 18. Degenerate checks D2 and D4\n")
+    parts.extend(diagnostic_lines(test, VAL, TEST_SEEDS, **test_kw))
+    parts.append("\n## 12. Construction masses, finished test seeds\n")
+    parts.extend(mass_table(test, VAL, TEST_SEEDS, method_of=method_of, **test_kw))
+    parts.append("\n## 13. Runtime and failed rows, finished test seeds\n")
+    parts.extend(runtime_table(test, VAL, TEST_SEEDS, **test_kw))
+    parts.append("\n## 14. Model accuracy on the scored test images\n")
+    parts.extend(accuracy_table(test, VAL, TEST_SEEDS, "Finished test seeds", **test_kw))
+    parts.append("\n## 15. Degenerate checks D2 and D4, finished test seeds\n")
     parts.append(
         "These checks are computed from the stored records. D1 and D5 are asserted inside Sinkhorn and are not stored per image.\n"
     )
-    parts.extend(d2_d4_table(val, VAL, CONFIRM_SEEDS, "Confirmatory val cells"))
-    parts.append("")
-    parts.extend(d2_d4_table(val, VAL, range(0, 1), "Seed 0 val cells"))
-    parts.append("")
-    parts.extend(d2_d4_table(gate, GATE, range(0, 2), "Gate cells"))
-    parts.append("\n## 19. Random-floor sanity check, confirmatory seeds\n")
-    parts.extend(floor_table(val, VAL, CONFIRM_SEEDS))
-    parts.append("\n## 20. Planted-patch SPC of every core method\n")
-    parts.extend(spc_methods_table(val, VAL, CONFIRM_SEEDS))
-    parts.append("\nSeed 0:\n")
-    parts.extend(spc_methods_table(val, VAL, range(0, 1)))
-    parts.append("\n## 21. What the finished confirmatory cells say\n")
-    parts.extend(reading(val, VAL))
-    parts.append("\n## 21b. Partial held-out test read\n")
-    parts.append(
-        "Finished test cells only. The queue is still running. "
-        "Do not take a paper test number from this section until the missing-cell list in section 5 is empty.\n"
-    )
-    parts.extend(test_claim_table(test, val))
+    parts.extend(d2_d4_table(test, VAL, TEST_SEEDS, "Finished test cells", **test_kw))
+    parts.append("\n## 16. Random-floor sanity check, finished test seeds\n")
+    parts.extend(floor_table(test, VAL, TEST_SEEDS, method_of=method_of, **test_kw))
+    parts.append("\n## 17. Planted-patch SPC of every core method, finished test seeds\n")
+    parts.extend(spc_methods_table(test, VAL, TEST_SEEDS, split="test", expect_hash=TEST_HASH))
+    parts.append("\n## 18. What the finished test cells say\n")
+    parts.extend(reading(test, VAL, val))
     parts.append("""
-## 22. How to use this in the 6-page paper
+## 19. How to use this in the 6-page paper
 
 Write the paper from the formulation and the plan, and take every number from a regenerated table in this file.
 
@@ -1113,57 +1252,57 @@ A 6-page IEEE shape that fits the claims:
 1. Introduction. The two questions, robust and shortcut, and why a saliency difference is a different intervention from a transplant or a deletion.
 2. Method. The two payoffs, the assignment, and the search as the add-on that keeps the assignment unless the payoff rises.
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
-4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
-5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. Dogs is left out of this test read. The test read is incomplete until all 40 cells finish.
+4. Experiments. Four test datasets, two backbones, the finished test seeds, area 5 percent primary. Dogs is left out of this test read.
+5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the val ablations in brief.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs is left out of this test read. Remaining test seeds complete the statistics.
 
-Claim only what the finished cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. A partial test cell is not a paper test result. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
+Claim only what the finished test cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. Remaining seeds stay out of the complete paper table until they finish. The candidate grid is a recorded extra, not a selected configuration.
 
 Suggested tables for the paper, all taken from this file after a final regeneration:
 
-- Table I. Framing: search minus assignment on TC and ΔD.
+- Table I. Framing: search minus assignment on TC and ΔD, from the finished test cells.
 - Table II. Transplant: method row minus attribution difference and gap attribution on TC.
 - Table III. Deletion reading: method row minus the same comparators on ΔD.
-- Table IV. Planted-patch SPC of the method row, with the other methods beside it, and the two ablations that change the payoff (S1) and the start (S4).
-- Setup text. Accuracy, grids, areas, seeds, and the checkpoint recipe from sections 4 and 17.
+- Table IV. Planted-patch SPC of the method row, with the other methods beside it, and the two val ablations that change the payoff (S1) and the start (S4).
+- Setup text. Accuracy, grids, areas, seeds, and the checkpoint recipe from sections 4 and 14.
 
-## 23. Claims to make, and claims not to make
+## 20. Claims to make, and claims not to make
 
-Make, once the confirmatory seeds are complete and the tables still support them:
+Make, once the finished test tables still support them:
 
-- The paper row is the assignment, except on a group whose 5 percent framing is search ahead.
-- The method row beats attribution difference on TC at 5 percent, on the cells where that interval is above 0.
+- The paper row is the assignment, except on a group whose confirmatory val 5 percent framing is search ahead.
+- The method row beats attribution difference on TC at 5 percent, on the finished test cells where that interval is above 0.
 - ΔD against gap attribution is the deletion reading. Report the wins, the ties, and the losses.
 - SPC on planted-patch is reported. A positive method-row SPC is not a claim that the method has the highest SPC.
-- S1 and S4 are the ablations that change the payoff and the start.
+- S1 and S4 are the val ablations that change the payoff and the start.
 
 Do not make:
 
 - A win on ΔD against gap attribution as a paper claim.
-- The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
-- The seed-0 planted-patch ResNet-50 search headline as a confirmation.
-- A result from seed 4 val, or from Dogs ResNet-50 seed 0.
-- A test-split result from an unfinished queue, or from the archived `7594e1bc` cells.
+- The search as the method on natural images, unless confirmatory val framing on that group is search ahead.
+- A confirmatory val number as a paper test result.
+- A result from the archived `7594e1bc` test cells.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S as a rejection test. With five val datasets it cannot reject at 0.05. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
+- Family S as a rejection test. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
+- A complete paper test table while section 5 still lists missing cells.
 
-## 24. Still needed for the paper text
+## 21. Still needed for the paper text
 
-The notes now hold the method, the protocol, and the result tables. The draft still needs material that is not a result number:
+The notes now hold the method, the protocol, and the finished test tables. The draft still needs material that is not a result number:
 
-- Citations for Waterbirds, ImageNet-9, Stanford Dogs, ROAD, Grad-CAM, integrated gradients, SpRAy, Extremal Perturbations, Sinkhorn, and HiGHS.
+- Citations for Waterbirds, ImageNet-9, ROAD, Grad-CAM, integrated gradients, SpRAy, Extremal Perturbations, Sinkhorn, and HiGHS.
 - A related-work paragraph that places transplant and deletion against saliency difference, without treating gap attribution or attribution difference as unmodified external papers.
 - One figure: a Waterbirds pair with the two masks. The notebook `notebooks/cdea_shift_example.ipynb` is a working example, not a paper figure.
 - Captions that define columns only.
 
-## 25. Still open
+## 22. Still open
 
-- Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
-- Stanford Dogs ResNet-50 seed 0 is absent.
-- Seed 4 val was stopped and is not the confirmation.
+- The writing tables are the finished test cells at `9e577f3d`. The inventory in section 5 is the record at the time this file was written.
+- Remaining test seeds complete the statistics. Regenerate this file after they finish.
+- Stanford Dogs is left out of this test read.
+- Ablations remain the val tables in section 10.
 - The plan is frozen. Do not edit `SHIFT_EVAL_PLAN.md`.
-- The test read is incomplete. Paper test records are `results/paper/cells/test/shift/` at `9e577f3d`.
 - Do not use `results/archive/2026-12-28-shift-test-7594e1bc/`.
 
 Regenerate:

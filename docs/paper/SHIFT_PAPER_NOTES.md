@@ -2,11 +2,11 @@
 
 These notes are the working source for a 6-page IEEE paper on the shift game. They are not the paper. Result tables in this file are written by `scripts/shift_paper_notes.py` from `shift.csv.gz`. Do not copy a number into the paper by hand. Regenerate the file, then read the number from the regenerated table.
 
-Generated at `2026-12-31 21:54` UTC. Records counted here carry method hash `7594e1bcb2fd4ce0ace5dedcb0cee88fd3e6d8627f7eaf83875548029b115499` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
+Generated at `2026-12-31 23:16` UTC. Test records counted here carry method hash `9e577f3d07feacd626fed95ead219e3a564c7fe1da785e4a4591481fae6e9879` and knobs hash `38f5d7c0666d2bdda12b4de05d4b9fd64d4a5bc00732b3c0ad6896bb85d95521`, model source `paper`.
 
-The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. Seed 0 is the development read that motivated the claim split. Seeds 1–3 are the confirmatory val read, stamp `7594e1bc`. Seed 4 val was stopped on 2026-12-25 and is not the confirmation. Stanford Dogs stays in the confirmatory val read and is left out of this test read.
+The evaluation plan is `docs/paper/SHIFT_EVAL_PLAN.md`. It was frozen on 2026-12-26, tag `shift-eval-plan-frozen`. That file is not edited after the freeze. The writing tables in this file are the held-out test cells. Confirmatory val seeds 1–3 selected the method row. Those val result tables are left out of this writing source so they are not mixed with the test read. Stanford Dogs stays in that val selection and is left out of this test read.
 
-The held-out test read is in progress. Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. A finished test cell below is a partial read. It is not the paper test table until all 40 cells finish. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row.
+Paper test records are `results/paper/cells/test/shift/` at stamp `9e577f3d` only. The ImageNet-9 test loader now reads `bg_challenge`. The seven cells at `7594e1bc` are archived and do not count. Finished test seeds are enough to write from. Remaining seeds are for the final statistics. Until all 40 cells finish, these tables are the finished test cells, not the complete paper test table. On the test read the method row is the row that framing selected on the confirmatory val cells of that dataset and backbone. The test read does not re-select the method row. Ablations stay on the val cells.
 
 ## 1. Question
 
@@ -109,11 +109,11 @@ The scorer does not read which method produced the map.
 |---|---|---|---|
 | Waterbirds | id, ood | Background land or water; the bird stays | In-distribution is the background the training correlation pairs with the label |
 | ImageNet-9 | original, mixed-same, mixed-rand | Background mixed | No foreground mask |
-| Stanford Dogs | id plus 3 restyled views | Background restyled outside the box | Styles are k-means over train images only. The dog inside the box is untouched |
+| Stanford Dogs | id plus 3 restyled views | Background restyled outside the box | Confirmatory val only. Left out of this test read |
 | Planted-patch CIFAR-10 | present, moved, removed | Class-tied hue patch A and neutral checker B | Patch is 32 px. SPC is mass on A minus mass on B. The classifier trains on `present` only |
 | ColoredMNIST | id, ood1, ood2 | Digit recoloured to hues `label+1` and `label+2` | Non-spatial. Train correlation is 0.9. `R` and `S` compete for the same pixels |
 
-Models: ResNet-50 and ViT-B/16, paper checkpoints, ImageNet initialisation, 15 epochs, checkpoint selected on val balanced accuracy. Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST are full fine-tunes at learning rate `1e-4`. Stanford Dogs is an ImageNet linear probe at learning rate `1e-3`. Waterbirds training is class-balanced. A val cell is 200 images on ResNet-50 and 64 on ViT-B/16. The grid is 7×7 on ResNet-50 and 14×14 on ViT-B/16. Images are 224. The runs used the GH200.
+Models: ResNet-50 and ViT-B/16, paper checkpoints, ImageNet initialisation, 15 epochs, checkpoint selected on val balanced accuracy. Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST are full fine-tunes at learning rate `1e-4`. Stanford Dogs is an ImageNet linear probe at learning rate `1e-3`. Waterbirds training is class-balanced. A test cell is 200 images on ResNet-50 and 64 on ViT-B/16, the same counts as val. The grid is 7×7 on ResNet-50 and 14×14 on ViT-B/16. Images are 224. The runs used the GH200.
 
 | Knob | Value |
 |---|---|
@@ -136,9 +136,9 @@ COCO-on-Places, `r2r`, RISE, worst-group accuracy, the decomposition game, the c
 
 Core rows: `shift_assign`, `cdea_shift`, `gap_attribution`, `attribution_difference`, `spray`, `extremal_shift`, `random_floor`.
 
-The finished cells also contain a Grad-CAM and integrated-gradients learning-rate grid: `cdea_shift@gradcam_lr0.05_t100`, `cdea_shift@gradcam_lr0.2_t100`, `cdea_shift@ig_lr0.05_t100`, `cdea_shift@ig_lr0.2_t100`. Those rows are not paper rows. They still start from the assignment, because their init stays `evidence`. The default search uses the assignment start, `T = 100`, and learning rate 0.1. There is no configuration search.
+The val cells also contain a Grad-CAM and integrated-gradients learning-rate grid: `cdea_shift@gradcam_lr0.05_t100`, `cdea_shift@gradcam_lr0.2_t100`, `cdea_shift@ig_lr0.05_t100`, `cdea_shift@ig_lr0.2_t100`. Those rows are not paper rows. The test cells ran the core methods only. The default search uses the assignment start, `T = 100`, and learning rate 0.1. There is no configuration search.
 
-Ablations S1–S5, S7, and S8 run on Waterbirds and planted-patch ResNet-50.
+Ablations S1–S5, S7, and S8 run on Waterbirds and planted-patch ResNet-50 val cells. The test read did not rerun them.
 
 | Ablation | Change |
 |---|---|
@@ -164,9 +164,11 @@ S6 is out. It needs maps from the earlier archived method.
 | Planted mass | `SPC@a` | On planted-patch: mass of `M_S` on A minus mass on B | Claim P. Reported |
 | Construction | background and foreground masses | Shortcut mass on background, robust mass on foreground | Descriptive |
 
-### 4.4 Splits, seeds, and the gate
+### 4.4 Splits, seeds, and the method row
 
-The development cells are seed 0, plus the gate cells: Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent, the four claim methods. The confirmatory val read is seeds 1–3, stamp `7594e1bc` / `38f5d7c0`. The seed-4 val queue was stopped on 2026-12-25. Stanford Dogs ResNet-50 seed 0 was not run. The test read uses `n = 200` on ResNet-50 and `n = 64` on ViT-B/16, the same counts as val. The Dogs `n = 64` val confirmation was stopped and is not a test setting.
+The writing tables are the held-out test cells: Waterbirds, ImageNet-9, planted-patch, and ColoredMNIST, both backbones, seeds 0–4, stamp `9e577f3d` / `38f5d7c0`. A test cell is 200 images on ResNet-50 and 64 on ViT-B/16. Stanford Dogs is left out of this test read.
+
+The method row of a dataset and backbone is the row that confirmatory val framing selected on seeds 1–3, stamp `7594e1bc`. The test read does not re-select it. Test framing is reported beside that row.
 
 Ahead means the paired difference has its 95 percent bootstrap interval above 0, with 4000 resamples and seed 0. Behind means the interval is below 0. Level means the interval covers 0. A missing method or a missing seed leaves that comparison incomplete. Fast knobs never count.
 
@@ -177,9 +179,9 @@ Ahead means the paired difference has its 95 percent bootstrap interval above 0,
 | D, deletion | Method row minus each comparator, on ΔD at 5 percent | Reported. A loss to gap attribution does not fail F or T |
 | P, planted mass | SPC of the method row | Reported on planted-patch |
 
-The method row is the search only when F is "search ahead". Otherwise it is the assignment.
+The method row is the search only when confirmatory val F is "search ahead". Otherwise it is the assignment.
 
-On a val cell the resample unit is the images of that cell. On the gate cells the two seeds are pooled. Family S is the Wilcoxon over the five ResNet-50 datasets, using the confirmatory seeds. It is a consistency check. With five datasets it cannot reject at 0.05.
+On a test cell the resample unit is the images of that cell. Family S on this test read is the Wilcoxon over the four ResNet-50 datasets. It is a consistency check. With four datasets it cannot reject at 0.05.
 
 ### 4.5 Commands
 
@@ -189,72 +191,20 @@ source /home/sureshm/anaconda3/etc/profile.d/conda.sh && conda activate gambitEn
 # One val smoke cell, fast knobs. Fast knobs never satisfy a gate cell.
 PYTHONPATH=. python scripts/paper_run.py --game shift --dataset waterbirds --backbone resnet50 --seed 0 --split val --n 1 --methods core --fast --model-source smoke
 
-# Development readout
-PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split val --expect-hash 7594e1bc
-
-# Gate readout
-PYTHONPATH=. python scripts/gate_shift.py --records results/paper/gate_shift --split val --expect-hash 7594e1bc
-
-# Partial test readout, finished cells only
+# Test readout, finished cells only. That script picks the method row from the test cell's own framing.
+# These notes use the confirmatory val row, as the frozen plan requires.
 PYTHONPATH=. python scripts/gate_shift.py --records results/paper/cells --split test --expect-hash 9e577f3d
 
 # These notes
 PYTHONPATH=. python scripts/shift_paper_notes.py
 ```
 
-The confirmatory val read is seeds 1–3. Do not relaunch seed 4. The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
+The test queue is `scripts/launch_runs.py --phases shift-test --datasets waterbirds,imagenet9,planted_patch,colored_mnist --final --config-hash 291bd2d48c5502e4`. Count a test cell only at `9e577f3d`.
 
 ## 5. What is finished
 
 
-Development val cells, seed 0. Stanford Dogs ResNet-50 seed 0 is absent.
-
-| Dataset | Backbone | Seeds finished | n |
-|---|---|---|---|
-| waterbirds | resnet50 | 0 | 200 |
-| waterbirds | vit_b_16 | 0 | 64 |
-| imagenet9 | resnet50 | 0 | 200 |
-| imagenet9 | vit_b_16 | 0 | 64 |
-| stanford_dogs | resnet50 | none | 200 |
-| stanford_dogs | vit_b_16 | 0 | 64 |
-| planted_patch | resnet50 | 0 | 200 |
-| planted_patch | vit_b_16 | 0 | 64 |
-| colored_mnist | resnet50 | 0 | 200 |
-| colored_mnist | vit_b_16 | 0 | 64 |
-
-Confirmatory val cells, seeds 1–3. A missing seed is a cell that has not finished.
-
-| Dataset | Backbone | Seeds finished | n |
-|---|---|---|---|
-| waterbirds | resnet50 | 1, 2, 3 | 200 |
-| waterbirds | vit_b_16 | 1, 2, 3 | 64 |
-| imagenet9 | resnet50 | 1, 2, 3 | 200 |
-| imagenet9 | vit_b_16 | 1, 2, 3 | 64 |
-| stanford_dogs | resnet50 | 1, 2, 3 | 200 |
-| stanford_dogs | vit_b_16 | 1, 2, 3 | 64 |
-| planted_patch | resnet50 | 1, 2, 3 | 200 |
-| planted_patch | vit_b_16 | 1, 2, 3 | 64 |
-| colored_mnist | resnet50 | 1, 2, 3 | 200 |
-| colored_mnist | vit_b_16 | 1, 2, 3 | 64 |
-
-Missing development or confirmatory val cells at this stamp:
-
-- stanford_dogs resnet50 seed 0
-
-Seed 4 val, stopped 2026-12-25:
-
-- waterbirds resnet50 seed 4 finished and is not the confirmation
-- waterbirds vit_b_16 seed 4 finished and is not the confirmation
-- imagenet9 resnet50 seed 4 left out
-- imagenet9 vit_b_16 seed 4 finished and is not the confirmation
-- stanford_dogs resnet50 seed 4 left out
-- stanford_dogs vit_b_16 seed 4 left out
-- planted_patch resnet50 seed 4 finished and is not the confirmation
-- planted_patch vit_b_16 seed 4 finished and is not the confirmation
-- colored_mnist resnet50 seed 4 left out
-- colored_mnist vit_b_16 seed 4 finished and is not the confirmation
-
-Held-out test cells at `9e577f3d`. Stanford Dogs is left out. A missing seed has not finished.
+Held-out test cells at `9e577f3d`. Stanford Dogs is left out. A missing seed has not finished. Finished seeds are the writing read. Remaining seeds are for the final statistics.
 
 | Dataset | Backbone | Seeds finished | n |
 |---|---|---|---|
@@ -293,321 +243,150 @@ Missing test cells at `9e577f3d`:
 - colored_mnist vit_b_16 seed 3
 - colored_mnist vit_b_16 seed 4
 
-## 6. Confirmatory claims, one cell at a time
+Method row selected on confirmatory val seeds 1–3. The test tables do not re-select it.
 
-This is the claim unit in the plan. A cell whose seed is missing is omitted.
+| Dataset | Backbone | Val method row |
+|---|---|---|
+| waterbirds | resnet50 | shift_assign |
+| waterbirds | vit_b_16 | shift_assign |
+| imagenet9 | resnet50 | shift_assign |
+| imagenet9 | vit_b_16 | shift_assign |
+| planted_patch | resnet50 | shift_assign |
+| planted_patch | vit_b_16 | cdea_shift |
+| colored_mnist | resnet50 | shift_assign |
+| colored_mnist | vit_b_16 | shift_assign |
 
-### Finished confirmatory cells, area 5 percent
+## 6. Test claims, one cell at a time
 
-The plan's val claim unit is one cell: one dataset, one backbone, one seed. Images are paired by index. Ahead, behind, and level are the plan's interval rule.
+This is the writing claim unit. A cell whose seed is missing is omitted. The method row is the confirmatory val row.
 
-| Dataset | Backbone | Seed | Framing | Method row | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |
-|---|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1 | mixed | shift_assign | +0.10 [+0.03, +0.18] n=200  ahead | -0.00 [-0.11, +0.10] n=200  level | +1.72 [+1.54, +1.90] n=200  ahead | +1.05 [+0.88, +1.23] n=200  ahead | +0.04 [-0.21, +0.29] n=200  level |
-| waterbirds | resnet50 | 2 | mixed | shift_assign | +0.12 [+0.04, +0.21] n=200  ahead | +0.02 [-0.06, +0.10] n=200  level | +1.74 [+1.55, +1.93] n=200  ahead | +1.01 [+0.86, +1.17] n=200  ahead | -0.33 [-0.51, -0.15] n=200  behind |
-| waterbirds | resnet50 | 3 | mixed | shift_assign | +0.09 [+0.03, +0.16] n=200  ahead | +0.03 [-0.07, +0.13] n=200  level | +2.07 [+1.89, +2.25] n=200  ahead | +0.96 [+0.78, +1.13] n=200  ahead | +0.08 [-0.13, +0.29] n=200  level |
-| waterbirds | vit_b_16 | 1 | mixed | shift_assign | +0.26 [+0.05, +0.52] n=64  ahead | +0.07 [-0.05, +0.24] n=64  level | +2.48 [+1.79, +3.18] n=64  ahead | +0.76 [+0.37, +1.17] n=64  ahead | +0.10 [-0.44, +0.67] n=64  level |
-| waterbirds | vit_b_16 | 2 | mixed | shift_assign | +0.16 [+0.08, +0.27] n=64  ahead | +0.04 [-0.05, +0.13] n=64  level | +1.86 [+1.46, +2.27] n=64  ahead | +0.70 [+0.42, +0.99] n=64  ahead | -0.09 [-0.36, +0.19] n=64  level |
-| waterbirds | vit_b_16 | 3 | mixed | shift_assign | +0.13 [+0.05, +0.22] n=64  ahead | -0.05 [-0.17, +0.07] n=64  level | +1.78 [+1.40, +2.15] n=64  ahead | +0.65 [+0.41, +0.89] n=64  ahead | +0.00 [-0.18, +0.19] n=64  level |
-| imagenet9 | resnet50 | 1 | mixed | shift_assign | +0.16 [+0.03, +0.29] n=200  ahead | -0.09 [-0.26, +0.09] n=200  level | +2.04 [+1.75, +2.33] n=200  ahead | +1.33 [+1.07, +1.59] n=200  ahead | +0.10 [-0.22, +0.44] n=200  level |
-| imagenet9 | resnet50 | 2 | assignment | shift_assign | +0.07 [-0.02, +0.18] n=200  level | -0.02 [-0.21, +0.16] n=200  level | +1.79 [+1.52, +2.06] n=200  ahead | +1.30 [+1.05, +1.58] n=200  ahead | +0.00 [-0.38, +0.38] n=200  level |
-| imagenet9 | resnet50 | 3 | mixed | shift_assign | +0.12 [+0.03, +0.22] n=200  ahead | -0.21 [-0.36, -0.06] n=200  behind | +1.90 [+1.58, +2.24] n=200  ahead | +1.37 [+1.11, +1.63] n=200  ahead | +0.40 [+0.08, +0.72] n=200  ahead |
-| imagenet9 | vit_b_16 | 1 | mixed | shift_assign | +0.37 [+0.12, +0.67] n=64  ahead | -0.12 [-0.29, +0.04] n=64  level | +1.27 [+0.56, +2.04] n=64  ahead | +0.66 [+0.13, +1.20] n=64  ahead | +0.30 [-0.35, +0.96] n=64  level |
-| imagenet9 | vit_b_16 | 2 | assignment | shift_assign | +0.26 [-0.05, +0.62] n=64  level | +0.07 [-0.06, +0.21] n=64  level | +1.23 [+0.62, +1.86] n=64  ahead | +0.57 [+0.06, +1.07] n=64  ahead | +0.06 [-0.52, +0.65] n=64  level |
-| imagenet9 | vit_b_16 | 3 | mixed | shift_assign | +0.37 [+0.07, +0.81] n=64  ahead | +0.14 [-0.12, +0.52] n=64  level | +1.57 [+0.82, +2.35] n=64  ahead | +0.95 [+0.38, +1.54] n=64  ahead | -0.31 [-1.00, +0.32] n=64  level |
-| stanford_dogs | resnet50 | 1 | assignment | shift_assign | +0.02 [-0.00, +0.04] n=200  level | -0.03 [-0.07, +0.00] n=200  level | +0.44 [+0.38, +0.49] n=200  ahead | +0.30 [+0.25, +0.35] n=200  ahead | +0.06 [+0.00, +0.12] n=200  ahead |
-| stanford_dogs | resnet50 | 2 | assignment | shift_assign | -0.01 [-0.03, +0.01] n=200  level | -0.01 [-0.04, +0.01] n=200  level | +0.44 [+0.38, +0.50] n=200  ahead | +0.26 [+0.21, +0.32] n=200  ahead | +0.05 [-0.01, +0.12] n=200  level |
-| stanford_dogs | resnet50 | 3 | assignment | shift_assign | -0.01 [-0.03, +0.02] n=200  level | -0.00 [-0.03, +0.03] n=200  level | +0.45 [+0.39, +0.53] n=200  ahead | +0.31 [+0.25, +0.37] n=200  ahead | +0.04 [-0.02, +0.11] n=200  level |
-| stanford_dogs | vit_b_16 | 1 | assignment | shift_assign | -0.01 [-0.04, +0.02] n=64  level | -0.01 [-0.03, +0.02] n=64  level | +0.32 [+0.22, +0.44] n=64  ahead | -0.05 [-0.17, +0.05] n=64  level | -0.15 [-0.30, -0.02] n=64  behind |
-| stanford_dogs | vit_b_16 | 2 | assignment | shift_assign | -0.01 [-0.08, +0.05] n=64  level | -0.03 [-0.10, +0.03] n=64  level | +0.55 [+0.36, +0.74] n=64  ahead | +0.07 [-0.04, +0.20] n=64  level | -0.14 [-0.36, +0.07] n=64  level |
-| stanford_dogs | vit_b_16 | 3 | assignment | shift_assign | -0.02 [-0.05, +0.02] n=64  level | -0.04 [-0.09, +0.00] n=64  level | +0.34 [+0.24, +0.47] n=64  ahead | +0.12 [+0.04, +0.19] n=64  ahead | -0.10 [-0.21, +0.00] n=64  level |
-| planted_patch | resnet50 | 1 | mixed | shift_assign | -0.02 [-0.18, +0.14] n=200  level | +0.19 [+0.06, +0.35] n=200  ahead | +5.35 [+4.59, +6.14] n=200  ahead | +0.57 [+0.26, +0.91] n=200  ahead | -0.47 [-0.79, -0.15] n=200  behind |
-| planted_patch | resnet50 | 2 | assignment | shift_assign | +0.02 [-0.12, +0.12] n=200  level | -0.04 [-0.11, +0.01] n=200  level | +2.93 [+2.26, +3.62] n=200  ahead | +0.41 [+0.22, +0.63] n=200  ahead | -0.25 [-0.38, -0.13] n=200  behind |
-| planted_patch | resnet50 | 3 | mixed | shift_assign | +0.20 [+0.07, +0.33] n=200  ahead | +0.07 [-0.01, +0.18] n=200  level | +3.84 [+3.04, +4.65] n=200  ahead | +0.24 [-0.08, +0.57] n=200  level | -0.36 [-0.58, -0.18] n=200  behind |
-| planted_patch | vit_b_16 | 1 | search ahead | cdea_shift | +2.08 [+0.98, +3.36] n=64  ahead | +4.48 [+2.72, +6.35] n=64  ahead | +5.21 [+3.80, +6.72] n=64  ahead | +8.54 [+7.17, +9.85] n=64  ahead | +5.35 [+3.17, +7.49] n=64  ahead |
-| planted_patch | vit_b_16 | 2 | search ahead | cdea_shift | +1.92 [+1.19, +2.73] n=64  ahead | +7.29 [+5.41, +9.15] n=64  ahead | +3.54 [+2.36, +4.89] n=64  ahead | +3.88 [+2.84, +4.98] n=64  ahead | -0.25 [-2.07, +1.51] n=64  level |
-| planted_patch | vit_b_16 | 3 | search ahead | cdea_shift | +2.16 [+1.24, +3.21] n=64  ahead | +2.63 [+1.44, +4.00] n=64  ahead | +2.59 [+1.48, +3.65] n=64  ahead | +2.10 [+1.03, +3.15] n=64  ahead | -0.89 [-2.64, +0.98] n=64  level |
-| colored_mnist | resnet50 | 1 | assignment | shift_assign | +0.02 [-0.02, +0.06] n=200  level | +0.03 [-0.02, +0.08] n=200  level | +0.75 [+0.61, +0.94] n=200  ahead | +0.14 [-0.01, +0.35] n=200  level | -0.16 [-0.29, -0.04] n=200  behind |
-| colored_mnist | resnet50 | 2 | mixed | shift_assign | +0.05 [+0.01, +0.10] n=200  ahead | -0.06 [-0.15, +0.02] n=200  level | +0.78 [+0.62, +0.97] n=200  ahead | +0.10 [+0.00, +0.22] n=200  ahead | +0.01 [-0.14, +0.14] n=200  level |
-| colored_mnist | resnet50 | 3 | mixed | shift_assign | +0.09 [+0.01, +0.20] n=200  ahead | +0.02 [-0.06, +0.10] n=200  level | +0.76 [+0.61, +0.93] n=200  ahead | +0.12 [-0.03, +0.29] n=200  level | -0.04 [-0.19, +0.11] n=200  level |
-| colored_mnist | vit_b_16 | 1 | mixed | shift_assign | +0.06 [+0.02, +0.10] n=64  ahead | -0.02 [-0.08, +0.05] n=64  level | +0.48 [+0.27, +0.77] n=64  ahead | +0.02 [-0.09, +0.15] n=64  level | +0.01 [-0.17, +0.22] n=64  level |
-| colored_mnist | vit_b_16 | 2 | mixed | shift_assign | +0.04 [+0.01, +0.08] n=64  ahead | -0.06 [-0.16, +0.01] n=64  level | +0.48 [+0.21, +0.87] n=64  ahead | -0.13 [-0.24, -0.01] n=64  behind | +0.35 [-0.01, +0.71] n=64  level |
-| colored_mnist | vit_b_16 | 3 | mixed | shift_assign | +0.11 [+0.06, +0.18] n=64  ahead | -0.07 [-0.15, +0.01] n=64  level | +0.75 [+0.48, +1.09] n=64  ahead | -0.08 [-0.37, +0.26] n=64  level | +0.01 [-0.25, +0.24] n=64  level |
+### Finished test cells, area 5 percent
 
-## 7. Confirmatory claims, seeds 1–3 pooled
-
-This pool is the confirmatory val summary. Seeds 1–3 are complete on every dataset and backbone.
-
-### Seeds 1–3 pooled, area 5 percent
-
-Images are paired by index and concatenated across the seeds named in the row. This pool is a summary of the finished seeds. The plan's val claim unit remains the single cell.
-
-| Dataset | Backbone | Seeds | Framing | Method row | Search − assign, TC | Search − assign, ΔD |
-|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | mixed | shift_assign | +0.11 [+0.06, +0.15] n=600  ahead | +0.02 [-0.04, +0.07] n=600  level |
-| waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.18 [+0.10, +0.28] n=192  ahead | +0.02 [-0.05, +0.09] n=192  level |
-| imagenet9 | resnet50 | 1,2,3 | mixed | shift_assign | +0.12 [+0.05, +0.18] n=600  ahead | -0.11 [-0.20, -0.01] n=600  behind |
-| imagenet9 | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.33 [+0.15, +0.54] n=192  ahead | +0.03 [-0.08, +0.17] n=192  level |
-| stanford_dogs | resnet50 | 1,2,3 | assignment | shift_assign | -0.00 [-0.01, +0.01] n=600  level | -0.02 [-0.03, +0.00] n=600  level |
-| stanford_dogs | vit_b_16 | 1,2,3 | assignment | shift_assign | -0.01 [-0.04, +0.01] n=192  level | -0.03 [-0.06, +0.00] n=192  level |
-| planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.07 [-0.02, +0.15] n=600  level | +0.08 [+0.01, +0.14] n=600  ahead |
-| planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.06 [+1.49, +2.63] n=192  ahead | +4.80 [+3.77, +5.75] n=192  ahead |
-| colored_mnist | resnet50 | 1,2,3 | mixed | shift_assign | +0.05 [+0.02, +0.09] n=600  ahead | -0.01 [-0.05, +0.04] n=600  level |
-| colored_mnist | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.07 [+0.05, +0.10] n=192  ahead | -0.05 [-0.09, -0.00] n=192  behind |
-
-| Dataset | Backbone | Method row | TC − attribution difference | TC − gap attribution | ΔD − attribution difference | ΔD − gap attribution | RN − attribution difference | RN − gap attribution |
-|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | +1.84 [+1.73, +1.96] n=600  ahead | +1.01 [+0.91, +1.10] n=600  ahead | +0.97 [+0.80, +1.14] n=600  ahead | -0.07 [-0.20, +0.05] n=600  level | +0.95 [+0.81, +1.10] n=600  ahead | +0.03 [-0.12, +0.17] n=600  level |
-| waterbirds | vit_b_16 | shift_assign | +2.04 [+1.74, +2.34] n=192  ahead | +0.70 [+0.52, +0.89] n=192  ahead | +1.11 [+0.78, +1.44] n=192  ahead | +0.01 [-0.21, +0.23] n=192  level | +1.18 [+0.97, +1.40] n=192  ahead | +0.33 [+0.18, +0.48] n=192  ahead |
-| imagenet9 | resnet50 | shift_assign | +1.91 [+1.74, +2.09] n=600  ahead | +1.33 [+1.18, +1.48] n=600  ahead | +0.45 [+0.24, +0.66] n=600  ahead | +0.17 [-0.03, +0.37] n=600  level | +1.07 [+0.85, +1.28] n=600  ahead | +0.69 [+0.48, +0.91] n=600  ahead |
-| imagenet9 | vit_b_16 | shift_assign | +1.36 [+0.94, +1.77] n=192  ahead | +0.73 [+0.41, +1.04] n=192  ahead | +1.63 [+1.18, +2.10] n=192  ahead | +0.02 [-0.36, +0.36] n=192  level | +1.41 [+0.99, +1.86] n=192  ahead | +0.66 [+0.39, +0.92] n=192  ahead |
-| stanford_dogs | resnet50 | shift_assign | +0.44 [+0.41, +0.48] n=600  ahead | +0.29 [+0.26, +0.32] n=600  ahead | +0.17 [+0.11, +0.23] n=600  ahead | +0.05 [+0.02, +0.09] n=600  ahead | +1.05 [+0.83, +1.27] n=600  ahead | +0.53 [+0.34, +0.72] n=600  ahead |
-| stanford_dogs | vit_b_16 | shift_assign | +0.40 [+0.32, +0.49] n=192  ahead | +0.05 [-0.01, +0.10] n=192  level | +0.22 [+0.07, +0.38] n=192  ahead | -0.13 [-0.23, -0.04] n=192  behind | +1.19 [+0.82, +1.57] n=192  ahead | +0.72 [+0.45, +1.02] n=192  ahead |
-| planted_patch | resnet50 | shift_assign | +4.04 [+3.61, +4.50] n=600  ahead | +0.41 [+0.25, +0.58] n=600  ahead | +0.78 [+0.52, +1.05] n=600  ahead | -0.36 [-0.49, -0.23] n=600  behind | +0.03 [+0.02, +0.05] n=600  ahead | +0.00 [-0.01, +0.02] n=600  level |
-| planted_patch | vit_b_16 | cdea_shift | +3.78 [+3.03, +4.55] n=192  ahead | +4.84 [+4.07, +5.59] n=192  ahead | +5.27 [+3.93, +6.62] n=192  ahead | +1.40 [+0.23, +2.56] n=192  ahead | +0.45 [+0.28, +0.66] n=192  ahead | +0.07 [+0.02, +0.12] n=192  ahead |
-| colored_mnist | resnet50 | shift_assign | +0.77 [+0.67, +0.87] n=600  ahead | +0.12 [+0.04, +0.21] n=600  ahead | +0.18 [+0.07, +0.29] n=600  ahead | -0.06 [-0.14, +0.01] n=600  level | +1.21 [+1.07, +1.35] n=600  ahead | +0.36 [+0.21, +0.51] n=600  ahead |
-| colored_mnist | vit_b_16 | shift_assign | +0.57 [+0.41, +0.75] n=192  ahead | -0.06 [-0.18, +0.06] n=192  level | +0.68 [+0.46, +0.91] n=192  ahead | +0.12 [-0.03, +0.28] n=192  level | +0.11 [-0.15, +0.36] n=192  level | -0.40 [-0.65, -0.15] n=192  behind |
-
-Planted-patch mass of the method row. The interval is SPC against 0.
-
-- resnet50, seeds 1,2,3, shift_assign: +0.39 [+0.38, +0.39] n=600  ahead
-- vit_b_16, seeds 1,2,3, cdea_shift: +0.15 [+0.13, +0.17] n=192  ahead
-
-## 7b. Family S, ResNet-50, seeds 1–3
-
-Family S averages the paired transplant difference over seeds 1–3 inside each ResNet-50 dataset, then applies the two-sided Wilcoxon signed-rank test across the five datasets. With five datasets the smallest two-sided p is 0.0625, so this check cannot reject at 0.05. It does not gate claim T.
-
-| Comparison | Wins | Median difference | Wilcoxon p | n |
-|---|---|---|---|---|
-| method row TC − attribution_difference | 5/5 | 1.84 | 0.0625 | 5 |
-| method row TC − gap_attribution | 5/5 | 0.41 | 0.0625 | 5 |
-
-Dataset means against attribution_difference: waterbirds 1.84, imagenet9 1.91, stanford_dogs 0.44, planted_patch 4.04, colored_mnist 0.77.
-Dataset means against gap_attribution: waterbirds 1.01, imagenet9 1.33, stanford_dogs 0.29, planted_patch 0.41, colored_mnist 0.12.
-
-## 8. Development claims
-
-Seed 0 motivated the claim split. These rows are not a confirmation.
-
-### Seed 0 cells, area 5 percent
-
-The plan's val claim unit is one cell: one dataset, one backbone, one seed. Images are paired by index. Ahead, behind, and level are the plan's interval rule.
+The writing claim unit is one finished test cell: one dataset, one backbone, one seed. The method row is the confirmatory val row for that dataset and backbone. Test framing is reported and does not change that row. Images are paired by index. Ahead, behind, and level are the plan's interval rule.
 
 | Dataset | Backbone | Seed | Framing | Method row | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |
 |---|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | assignment | shift_assign | +0.04 [-0.03, +0.12] n=200  level | -0.04 [-0.13, +0.06] n=200  level | +2.15 [+1.96, +2.35] n=200  ahead | +1.04 [+0.89, +1.20] n=200  ahead | -0.25 [-0.51, -0.02] n=200  behind |
-| waterbirds | vit_b_16 | 0 | assignment | shift_assign | +0.16 [-0.03, +0.39] n=64  level | -0.08 [-0.23, +0.07] n=64  level | +2.67 [+1.97, +3.41] n=64  ahead | +0.63 [+0.24, +1.04] n=64  ahead | -0.43 [-0.89, +0.02] n=64  level |
-| imagenet9 | resnet50 | 0 | assignment | shift_assign | +0.01 [-0.11, +0.12] n=200  level | +0.04 [-0.11, +0.18] n=200  level | +1.80 [+1.53, +2.09] n=200  ahead | +1.30 [+1.08, +1.54] n=200  ahead | +0.07 [-0.25, +0.40] n=200  level |
-| imagenet9 | vit_b_16 | 0 | mixed | shift_assign | +0.30 [+0.04, +0.62] n=64  ahead | -0.11 [-0.37, +0.20] n=64  level | +1.31 [+0.57, +2.07] n=64  ahead | +0.69 [+0.16, +1.23] n=64  ahead | -0.02 [-0.57, +0.57] n=64  level |
-| stanford_dogs | vit_b_16 | 0 | assignment | shift_assign | -0.02 [-0.06, +0.01] n=64  level | +0.03 [-0.01, +0.08] n=64  level | +0.34 [+0.25, +0.43] n=64  ahead | +0.03 [-0.10, +0.13] n=64  level | -0.09 [-0.23, +0.05] n=64  level |
-| planted_patch | resnet50 | 0 | search ahead | cdea_shift | +0.44 [+0.13, +0.74] n=200  ahead | +1.11 [+0.57, +1.69] n=200  ahead | +4.47 [+3.43, +5.53] n=200  ahead | +0.77 [+0.38, +1.20] n=200  ahead | -0.96 [-1.37, -0.56] n=200  behind |
-| planted_patch | vit_b_16 | 0 | search ahead | cdea_shift | +0.83 [+0.42, +1.31] n=64  ahead | +6.00 [+4.14, +7.88] n=64  ahead | +2.82 [+1.73, +4.11] n=64  ahead | +7.54 [+6.27, +8.81] n=64  ahead | +5.45 [+3.15, +7.62] n=64  ahead |
-| colored_mnist | resnet50 | 0 | assignment | shift_assign | +0.00 [-0.03, +0.04] n=200  level | +0.02 [-0.06, +0.10] n=200  level | +0.72 [+0.58, +0.88] n=200  ahead | +0.06 [-0.06, +0.19] n=200  level | +0.08 [-0.04, +0.20] n=200  level |
-| colored_mnist | vit_b_16 | 0 | mixed | shift_assign | +0.03 [+0.01, +0.05] n=64  ahead | -0.14 [-0.34, +0.02] n=64  level | +0.78 [+0.43, +1.27] n=64  ahead | +0.05 [-0.18, +0.42] n=64  level | +0.25 [-0.14, +0.67] n=64  level |
+| waterbirds | resnet50 | 0 | mixed | shift_assign | -0.03 [-0.11, +0.05] n=200  level | -0.16 [-0.28, -0.03] n=200  behind | +1.81 [+1.60, +2.03] n=200  ahead | +1.00 [+0.83, +1.16] n=200  ahead | -0.03 [-0.28, +0.22] n=200  level |
+| waterbirds | resnet50 | 1 | assignment | shift_assign | +0.05 [-0.01, +0.12] n=200  level | -0.01 [-0.12, +0.11] n=200  level | +1.56 [+1.39, +1.74] n=200  ahead | +1.00 [+0.82, +1.19] n=200  ahead | +0.12 [-0.08, +0.31] n=200  level |
+| waterbirds | vit_b_16 | 0 | mixed | shift_assign | +0.26 [+0.10, +0.47] n=64  ahead | -0.16 [-0.34, -0.02] n=64  behind | +2.39 [+1.60, +3.18] n=64  ahead | +0.61 [+0.18, +1.07] n=64  ahead | -0.16 [-0.55, +0.22] n=64  level |
+| waterbirds | vit_b_16 | 1 | mixed | shift_assign | +0.45 [+0.17, +0.78] n=64  ahead | -0.03 [-0.24, +0.15] n=64  level | +2.29 [+1.48, +3.07] n=64  ahead | +0.85 [+0.30, +1.43] n=64  ahead | +0.13 [-0.39, +0.66] n=64  level |
+| imagenet9 | resnet50 | 0 | assignment | shift_assign | +0.05 [-0.03, +0.12] n=200  level | -0.09 [-0.20, +0.02] n=200  level | +1.79 [+1.54, +2.04] n=200  ahead | +1.05 [+0.86, +1.25] n=200  ahead | -0.02 [-0.27, +0.23] n=200  level |
+| imagenet9 | resnet50 | 1 | assignment | shift_assign | +0.02 [-0.05, +0.10] n=200  level | -0.05 [-0.17, +0.06] n=200  level | +1.55 [+1.33, +1.77] n=200  ahead | +1.07 [+0.88, +1.26] n=200  ahead | +0.33 [+0.06, +0.59] n=200  ahead |
+| imagenet9 | vit_b_16 | 0 | mixed | shift_assign | +0.00 [-0.10, +0.11] n=64  level | -0.09 [-0.19, -0.00] n=64  behind | +1.32 [+0.87, +1.84] n=64  ahead | +0.52 [+0.25, +0.80] n=64  ahead | +0.33 [-0.16, +0.84] n=64  level |
+| imagenet9 | vit_b_16 | 1 | mixed | shift_assign | +0.25 [+0.07, +0.47] n=64  ahead | -0.00 [-0.07, +0.06] n=64  level | +1.57 [+0.98, +2.28] n=64  ahead | +0.73 [+0.37, +1.17] n=64  ahead | -0.17 [-0.69, +0.35] n=64  level |
+| planted_patch | resnet50 | 0 | mixed | shift_assign | +0.34 [-0.05, +0.76] n=200  level | +1.13 [+0.70, +1.61] n=200  ahead | +4.93 [+3.79, +6.09] n=200  ahead | +0.27 [-0.26, +0.79] n=200  level | -2.32 [-3.00, -1.68] n=200  behind |
+| planted_patch | resnet50 | 1 | mixed | shift_assign | +0.04 [-0.10, +0.16] n=200  level | +0.17 [+0.07, +0.30] n=200  ahead | +6.23 [+5.36, +7.07] n=200  ahead | +0.77 [+0.46, +1.13] n=200  ahead | -0.56 [-0.84, -0.29] n=200  behind |
+| planted_patch | vit_b_16 | 0 | search ahead | cdea_shift | +1.51 [+0.83, +2.34] n=64  ahead | +6.90 [+5.06, +8.72] n=64  ahead | +2.37 [+1.35, +3.52] n=64  ahead | +7.32 [+6.20, +8.42] n=64  ahead | +6.45 [+4.52, +8.37] n=64  ahead |
+| planted_patch | vit_b_16 | 1 | search ahead | cdea_shift | +1.90 [+0.91, +3.08] n=64  ahead | +6.48 [+4.49, +8.55] n=64  ahead | +5.12 [+3.67, +6.69] n=64  ahead | +7.31 [+5.93, +8.66] n=64  ahead | +6.55 [+4.26, +8.77] n=64  ahead |
+| planted_patch | vit_b_16 | 2 | search ahead | cdea_shift | +2.69 [+1.64, +3.81] n=64  ahead | +7.50 [+5.57, +9.55] n=64  ahead | +3.31 [+2.18, +4.56] n=64  ahead | +5.21 [+4.13, +6.30] n=64  ahead | +0.78 [-0.89, +2.37] n=64  level |
+| colored_mnist | resnet50 | 0 | assignment | shift_assign | +0.05 [-0.00, +0.11] n=200  level | +0.00 [-0.07, +0.07] n=200  level | +0.72 [+0.59, +0.88] n=200  ahead | +0.11 [-0.02, +0.30] n=200  level | -0.01 [-0.13, +0.12] n=200  level |
+| colored_mnist | resnet50 | 1 | mixed | shift_assign | +0.10 [+0.03, +0.18] n=200  ahead | +0.01 [-0.09, +0.10] n=200  level | +0.74 [+0.57, +0.94] n=200  ahead | +0.02 [-0.09, +0.14] n=200  level | -0.04 [-0.18, +0.10] n=200  level |
+| colored_mnist | vit_b_16 | 0 | mixed | shift_assign | +0.10 [+0.03, +0.19] n=64  ahead | -0.01 [-0.10, +0.07] n=64  level | +0.78 [+0.50, +1.12] n=64  ahead | -0.12 [-0.29, +0.03] n=64  level | +0.17 [-0.09, +0.49] n=64  level |
+| colored_mnist | vit_b_16 | 1 | mixed | shift_assign | +0.08 [+0.03, +0.14] n=64  ahead | -0.00 [-0.09, +0.08] n=64  level | +0.29 [+0.17, +0.41] n=64  ahead | -0.10 [-0.19, -0.02] n=64  behind | +0.19 [-0.08, +0.53] n=64  level |
 
-### Seed 0, area 5 percent
+## 7. Test claims, finished seeds pooled
 
-Images are paired by index and concatenated across the seeds named in the row. This pool is a summary of the finished seeds. The plan's val claim unit remains the single cell.
+This pool is the writing summary of the finished test seeds. Remaining seeds complete the statistics.
 
-| Dataset | Backbone | Seeds | Framing | Method row | Search − assign, TC | Search − assign, ΔD |
-|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | assignment | shift_assign | +0.04 [-0.03, +0.12] n=200  level | -0.04 [-0.13, +0.06] n=200  level |
-| waterbirds | vit_b_16 | 0 | assignment | shift_assign | +0.16 [-0.03, +0.39] n=64  level | -0.08 [-0.23, +0.07] n=64  level |
-| imagenet9 | resnet50 | 0 | assignment | shift_assign | +0.01 [-0.11, +0.12] n=200  level | +0.04 [-0.11, +0.18] n=200  level |
-| imagenet9 | vit_b_16 | 0 | mixed | shift_assign | +0.30 [+0.04, +0.62] n=64  ahead | -0.11 [-0.37, +0.20] n=64  level |
-| stanford_dogs | vit_b_16 | 0 | assignment | shift_assign | -0.02 [-0.06, +0.01] n=64  level | +0.03 [-0.01, +0.08] n=64  level |
-| planted_patch | resnet50 | 0 | search ahead | cdea_shift | +0.44 [+0.13, +0.74] n=200  ahead | +1.11 [+0.57, +1.69] n=200  ahead |
-| planted_patch | vit_b_16 | 0 | search ahead | cdea_shift | +0.83 [+0.42, +1.31] n=64  ahead | +6.00 [+4.14, +7.88] n=64  ahead |
-| colored_mnist | resnet50 | 0 | assignment | shift_assign | +0.00 [-0.03, +0.04] n=200  level | +0.02 [-0.06, +0.10] n=200  level |
-| colored_mnist | vit_b_16 | 0 | mixed | shift_assign | +0.03 [+0.01, +0.05] n=64  ahead | -0.14 [-0.34, +0.02] n=64  level |
+### Finished test seeds pooled, area 5 percent
 
-| Dataset | Backbone | Method row | TC − attribution difference | TC − gap attribution | ΔD − attribution difference | ΔD − gap attribution | RN − attribution difference | RN − gap attribution |
-|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | +2.15 [+1.96, +2.35] n=200  ahead | +1.04 [+0.89, +1.20] n=200  ahead | +0.92 [+0.62, +1.21] n=200  ahead | -0.25 [-0.51, -0.02] n=200  behind | +1.27 [+0.98, +1.56] n=200  ahead | +0.38 [+0.12, +0.64] n=200  ahead |
-| waterbirds | vit_b_16 | shift_assign | +2.67 [+1.97, +3.41] n=64  ahead | +0.63 [+0.24, +1.04] n=64  ahead | +2.56 [+1.84, +3.31] n=64  ahead | -0.43 [-0.89, +0.02] n=64  level | +1.23 [+0.72, +1.73] n=64  ahead | +0.16 [-0.16, +0.47] n=64  level |
-| imagenet9 | resnet50 | shift_assign | +1.80 [+1.53, +2.09] n=200  ahead | +1.30 [+1.08, +1.54] n=200  ahead | +0.61 [+0.26, +0.98] n=200  ahead | +0.07 [-0.25, +0.40] n=200  level | +1.07 [+0.63, +1.51] n=200  ahead | +0.40 [+0.02, +0.79] n=200  ahead |
-| imagenet9 | vit_b_16 | shift_assign | +1.31 [+0.57, +2.07] n=64  ahead | +0.69 [+0.16, +1.23] n=64  ahead | +1.46 [+0.70, +2.27] n=64  ahead | -0.02 [-0.57, +0.57] n=64  level | +1.24 [+0.64, +1.84] n=64  ahead | +0.66 [+0.13, +1.19] n=64  ahead |
-| stanford_dogs | vit_b_16 | shift_assign | +0.34 [+0.25, +0.43] n=64  ahead | +0.03 [-0.10, +0.13] n=64  level | +0.26 [+0.03, +0.49] n=64  ahead | -0.09 [-0.23, +0.05] n=64  level | +0.73 [+0.25, +1.23] n=64  ahead | +0.42 [+0.06, +0.76] n=64  ahead |
-| planted_patch | resnet50 | cdea_shift | +4.47 [+3.43, +5.53] n=200  ahead | +0.77 [+0.38, +1.20] n=200  ahead | +0.17 [-0.48, +0.82] n=200  level | -0.96 [-1.37, -0.56] n=200  behind | -0.01 [-0.05, +0.02] n=200  level | -0.06 [-0.09, -0.03] n=200  behind |
-| planted_patch | vit_b_16 | cdea_shift | +2.82 [+1.73, +4.11] n=64  ahead | +7.54 [+6.27, +8.81] n=64  ahead | +5.09 [+2.68, +7.37] n=64  ahead | +5.45 [+3.15, +7.62] n=64  ahead | +0.28 [+0.08, +0.62] n=64  ahead | +0.03 [+0.01, +0.05] n=64  ahead |
-| colored_mnist | resnet50 | shift_assign | +0.72 [+0.58, +0.88] n=200  ahead | +0.06 [-0.06, +0.19] n=200  level | +0.19 [+0.06, +0.32] n=200  ahead | +0.08 [-0.04, +0.20] n=200  level | +1.82 [+1.51, +2.13] n=200  ahead | +0.46 [+0.14, +0.80] n=200  ahead |
-| colored_mnist | vit_b_16 | shift_assign | +0.78 [+0.43, +1.27] n=64  ahead | +0.05 [-0.18, +0.42] n=64  level | +0.95 [+0.56, +1.37] n=64  ahead | +0.25 [-0.14, +0.67] n=64  level | +0.23 [-0.07, +0.53] n=64  level | -0.16 [-0.36, +0.05] n=64  level |
-
-Planted-patch mass of the method row. The interval is SPC against 0.
-
-- resnet50, seeds 0, cdea_shift: +0.38 [+0.38, +0.39] n=200  ahead
-- vit_b_16, seeds 0, cdea_shift: +0.17 [+0.13, +0.21] n=64  ahead
-
-## 9. Gate cells
-
-Waterbirds and planted-patch, ResNet-50, seeds 0 and 1, 64 images, area 5 percent. These cells are the development gate, not the confirmatory val read. The plan pools the two gate seeds.
-
-### Gate, seeds 0 and 1 pooled, area 5 percent
-
-Images are paired by index and concatenated across the two gate seeds. The plan pools seeds 0 and 1 on the gate cells.
+Images are paired by index and concatenated across the finished test seeds named in the row. This pool is a writing summary of the finished seeds. Remaining seeds are for the final statistics. The method row is the confirmatory val row. Test framing is reported and does not change that row.
 
 | Dataset | Backbone | Seeds | Framing | Method row | Search − assign, TC | Search − assign, ΔD |
 |---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0,1 | mixed | shift_assign | +0.07 [-0.01, +0.15] n=128  level | -0.12 [-0.22, -0.02] n=128  behind |
-| planted_patch | resnet50 | 0,1 | assignment | shift_assign | +0.05 [-0.34, +0.37] n=128  level | +0.54 [-0.07, +1.19] n=128  level |
+| waterbirds | resnet50 | 0,1 | assignment | shift_assign | +0.01 [-0.04, +0.06] n=400  level | -0.08 [-0.17, +0.00] n=400  level |
+| waterbirds | vit_b_16 | 0,1 | mixed | shift_assign | +0.36 [+0.19, +0.56] n=128  ahead | -0.09 [-0.22, +0.02] n=128  level |
+| imagenet9 | resnet50 | 0,1 | assignment | shift_assign | +0.03 [-0.02, +0.08] n=400  level | -0.07 [-0.15, +0.01] n=400  level |
+| imagenet9 | vit_b_16 | 0,1 | mixed | shift_assign | +0.12 [+0.02, +0.25] n=128  ahead | -0.04 [-0.11, +0.01] n=128  level |
+| planted_patch | resnet50 | 0,1 | mixed | shift_assign | +0.19 [-0.03, +0.39] n=400  level | +0.65 [+0.42, +0.91] n=400  ahead |
+| planted_patch | vit_b_16 | 0,1,2 | search ahead | cdea_shift | +2.03 [+1.48, +2.64] n=192  ahead | +6.96 [+5.87, +8.09] n=192  ahead |
+| colored_mnist | resnet50 | 0,1 | mixed | shift_assign | +0.07 [+0.03, +0.13] n=400  ahead | +0.01 [-0.06, +0.06] n=400  level |
+| colored_mnist | vit_b_16 | 0,1 | mixed | shift_assign | +0.09 [+0.04, +0.14] n=128  ahead | -0.01 [-0.07, +0.05] n=128  level |
 
 | Dataset | Backbone | Method row | TC − attribution difference | TC − gap attribution | ΔD − attribution difference | ΔD − gap attribution | RN − attribution difference | RN − gap attribution |
 |---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | +2.03 [+1.81, +2.25] n=128  ahead | +1.17 [+0.98, +1.36] n=128  ahead | +1.14 [+0.81, +1.47] n=128  ahead | +0.04 [-0.25, +0.31] n=128  level | +0.93 [+0.56, +1.29] n=128  ahead | -0.08 [-0.41, +0.23] n=128  level |
-| planted_patch | resnet50 | shift_assign | +4.68 [+3.54, +5.92] n=128  ahead | +0.27 [-0.11, +0.72] n=128  level | +0.20 [-0.72, +1.12] n=128  level | -1.08 [-1.83, -0.36] n=128  behind | -0.03 [-0.06, -0.00] n=128  behind | -0.03 [-0.07, +0.00] n=128  level |
+| waterbirds | resnet50 | shift_assign | +1.69 [+1.55, +1.82] n=400  ahead | +1.00 [+0.87, +1.12] n=400  ahead | +0.89 [+0.68, +1.10] n=400  ahead | +0.04 [-0.12, +0.20] n=400  level | +0.90 [+0.71, +1.09] n=400  ahead | +0.20 [+0.02, +0.38] n=400  ahead |
+| waterbirds | vit_b_16 | shift_assign | +2.34 [+1.80, +2.88] n=128  ahead | +0.73 [+0.37, +1.11] n=128  ahead | +2.28 [+1.79, +2.78] n=128  ahead | -0.02 [-0.34, +0.33] n=128  level | +1.53 [+1.24, +1.83] n=128  ahead | +0.52 [+0.30, +0.73] n=128  ahead |
+| imagenet9 | resnet50 | shift_assign | +1.67 [+1.50, +1.84] n=400  ahead | +1.06 [+0.93, +1.20] n=400  ahead | +0.41 [+0.20, +0.60] n=400  ahead | +0.16 [-0.03, +0.35] n=400  level | +1.65 [+1.37, +1.94] n=400  ahead | +0.72 [+0.43, +1.02] n=400  ahead |
+| imagenet9 | vit_b_16 | shift_assign | +1.44 [+1.06, +1.86] n=128  ahead | +0.62 [+0.39, +0.87] n=128  ahead | +2.14 [+1.62, +2.66] n=128  ahead | +0.08 [-0.29, +0.46] n=128  level | +1.50 [+1.09, +1.95] n=128  ahead | +0.83 [+0.53, +1.13] n=128  ahead |
+| planted_patch | resnet50 | shift_assign | +5.58 [+4.86, +6.34] n=400  ahead | +0.52 [+0.22, +0.85] n=400  ahead | +0.02 [-0.53, +0.58] n=400  level | -1.44 [-1.82, -1.08] n=400  behind | -0.04 [-0.07, -0.01] n=400  behind | -0.05 [-0.08, -0.02] n=400  behind |
+| planted_patch | vit_b_16 | cdea_shift | +3.60 [+2.87, +4.35] n=192  ahead | +6.61 [+5.91, +7.32] n=192  ahead | +7.22 [+5.93, +8.46] n=192  ahead | +4.60 [+3.43, +5.78] n=192  ahead | +0.40 [+0.27, +0.56] n=192  ahead | +0.06 [+0.01, +0.12] n=192  ahead |
+| colored_mnist | resnet50 | shift_assign | +0.73 [+0.62, +0.85] n=400  ahead | +0.07 [-0.02, +0.17] n=400  level | +0.26 [+0.13, +0.39] n=400  ahead | -0.02 [-0.12, +0.07] n=400  level | +1.56 [+1.34, +1.80] n=400  ahead | +0.51 [+0.27, +0.74] n=400  ahead |
+| colored_mnist | vit_b_16 | shift_assign | +0.53 [+0.37, +0.72] n=128  ahead | -0.11 [-0.20, -0.02] n=128  behind | +0.98 [+0.63, +1.32] n=128  ahead | +0.18 [-0.01, +0.40] n=128  level | +0.01 [-0.32, +0.32] n=128  level | -0.16 [-0.41, +0.05] n=128  level |
 
 Planted-patch mass of the method row. The interval is SPC against 0.
 
-- resnet50, seeds 0,1, shift_assign: +0.36 [+0.34, +0.38] n=128  ahead
+- resnet50, seeds 0,1, shift_assign: +0.36 [+0.35, +0.37] n=400  ahead
+- vit_b_16, seeds 0,1,2, cdea_shift: +0.20 [+0.18, +0.22] n=192  ahead
 
-## 10. Method means, confirmatory seeds, area 5 percent
+## 7b. Family S, ResNet-50, test read
+
+Family S on the test read is incomplete. A ResNet-50 test seed is missing. The finished seeds are for writing. The remaining seeds complete this check.
+
+## 8. Method means, finished test seeds, area 5 percent
 
 Means at area 0.05. Each entry is the mean over the pooled images of the finished seeds.
 
 | Dataset | Backbone | Method | TC | ΔD | RN | PUR_R | PUR_S | RoleSep | SPC |
 |---|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | 2.82 | 1.00 | 2.73 | 0.88 | 0.70 | n/a | 5.06 |
-| waterbirds | resnet50 | cdea_shift | 2.92 | 1.02 | 2.84 | 0.97 | 0.68 | n/a | 5.18 |
-| waterbirds | resnet50 | gap_attribution | 1.81 | 1.07 | 2.71 | 0.73 | 0.76 | n/a | 5.25 |
-| waterbirds | resnet50 | attribution_difference | 0.97 | 0.04 | 1.78 | 0.09 | -0.84 | n/a | 2.49 |
-| waterbirds | resnet50 | spray | 0.47 | -0.14 | 0.07 | -1.09 | -0.43 | n/a | 0.70 |
-| waterbirds | resnet50 | extremal_shift | 0.65 | -0.25 | 0.14 | -0.59 | -0.60 | n/a | -0.06 |
-| waterbirds | resnet50 | random_floor | 0.91 | 0.10 | -0.01 | -0.74 | -0.19 | n/a | -0.02 |
-| waterbirds | vit_b_16 | shift_assign | 2.49 | 0.97 | 1.72 | 0.41 | 0.88 | n/a | 3.89 |
-| waterbirds | vit_b_16 | cdea_shift | 2.68 | 0.99 | 1.80 | 0.57 | 0.89 | n/a | 3.95 |
-| waterbirds | vit_b_16 | gap_attribution | 1.79 | 0.96 | 1.39 | 0.02 | 0.82 | n/a | 3.41 |
-| waterbirds | vit_b_16 | attribution_difference | 0.45 | -0.15 | 0.54 | -1.04 | -0.79 | n/a | 0.59 |
-| waterbirds | vit_b_16 | spray | 0.38 | -0.07 | 0.05 | -0.25 | -0.21 | n/a | -0.01 |
-| waterbirds | vit_b_16 | extremal_shift | 0.42 | 0.13 | 0.27 | -0.64 | -0.08 | n/a | 0.15 |
-| waterbirds | vit_b_16 | random_floor | 0.49 | -0.08 | 0.05 | -0.36 | -0.22 | n/a | 0.13 |
-| imagenet9 | resnet50 | shift_assign | 2.80 | 1.24 | 2.54 | 0.87 | 0.62 | n/a | 4.43 |
-| imagenet9 | resnet50 | cdea_shift | 2.91 | 1.13 | 2.65 | 0.97 | 0.53 | n/a | 4.44 |
-| imagenet9 | resnet50 | gap_attribution | 1.46 | 1.07 | 1.84 | -0.08 | 0.35 | n/a | 3.54 |
-| imagenet9 | resnet50 | attribution_difference | 0.88 | 0.78 | 1.47 | -0.34 | 0.20 | n/a | 3.18 |
-| imagenet9 | resnet50 | spray | 0.01 | -0.11 | 0.21 | -1.27 | -0.58 | n/a | -0.08 |
-| imagenet9 | resnet50 | extremal_shift | 0.27 | -0.24 | 1.21 | -0.78 | -0.76 | n/a | 1.35 |
-| imagenet9 | resnet50 | random_floor | 0.43 | -0.00 | -0.00 | -0.92 | -0.42 | n/a | -0.09 |
-| imagenet9 | vit_b_16 | shift_assign | 1.79 | 0.89 | 1.97 | -0.82 | 0.65 | n/a | 5.49 |
-| imagenet9 | vit_b_16 | cdea_shift | 2.12 | 0.92 | 2.13 | -0.63 | 0.69 | n/a | 5.55 |
-| imagenet9 | vit_b_16 | gap_attribution | 1.06 | 0.87 | 1.32 | -1.37 | 0.57 | n/a | 5.05 |
-| imagenet9 | vit_b_16 | attribution_difference | 0.43 | -0.75 | 0.56 | -2.26 | -1.76 | n/a | 0.47 |
-| imagenet9 | vit_b_16 | spray | 0.07 | -0.00 | 0.29 | -0.15 | -0.36 | n/a | 0.09 |
-| imagenet9 | vit_b_16 | extremal_shift | 0.22 | -0.03 | 0.73 | -1.45 | -0.32 | n/a | 2.05 |
-| imagenet9 | vit_b_16 | random_floor | 0.16 | 0.02 | 0.10 | -0.51 | -0.27 | n/a | 0.15 |
-| stanford_dogs | resnet50 | shift_assign | 0.50 | 0.19 | 3.71 | 3.25 | -0.05 | n/a | 4.24 |
-| stanford_dogs | resnet50 | cdea_shift | 0.50 | 0.18 | 3.84 | 3.38 | -0.08 | n/a | 4.32 |
-| stanford_dogs | resnet50 | gap_attribution | 0.21 | 0.14 | 3.18 | 2.70 | -0.18 | n/a | 3.56 |
-| stanford_dogs | resnet50 | attribution_difference | 0.06 | 0.02 | 2.67 | 2.21 | -1.33 | n/a | 1.87 |
-| stanford_dogs | resnet50 | spray | 0.01 | -0.04 | 0.13 | -0.15 | -0.57 | n/a | -0.07 |
-| stanford_dogs | resnet50 | extremal_shift | 0.01 | -0.02 | 2.10 | 1.63 | -0.73 | n/a | 1.94 |
-| stanford_dogs | resnet50 | random_floor | 0.06 | -0.01 | -0.04 | -0.31 | -0.34 | n/a | -0.02 |
-| stanford_dogs | vit_b_16 | shift_assign | 0.52 | 0.23 | 2.99 | 2.30 | 0.09 | n/a | 3.52 |
-| stanford_dogs | vit_b_16 | cdea_shift | 0.50 | 0.21 | 3.18 | 2.49 | 0.06 | n/a | 3.69 |
-| stanford_dogs | vit_b_16 | gap_attribution | 0.47 | 0.37 | 2.27 | 1.67 | 0.24 | n/a | 3.25 |
-| stanford_dogs | vit_b_16 | attribution_difference | 0.11 | 0.01 | 1.80 | 1.17 | -0.93 | n/a | 1.14 |
-| stanford_dogs | vit_b_16 | spray | 0.04 | -0.03 | 0.08 | -0.10 | -0.21 | n/a | 0.00 |
-| stanford_dogs | vit_b_16 | extremal_shift | 0.02 | -0.03 | 1.01 | 0.49 | -0.40 | n/a | 0.86 |
-| stanford_dogs | vit_b_16 | random_floor | 0.03 | -0.01 | -0.03 | -0.30 | -0.20 | n/a | -0.01 |
-| planted_patch | resnet50 | shift_assign | 21.97 | 21.85 | 0.54 | -0.11 | 21.84 | 0.39 | 34.56 |
-| planted_patch | resnet50 | cdea_shift | 22.04 | 21.92 | 0.54 | -0.13 | 21.92 | 0.39 | 34.64 |
-| planted_patch | resnet50 | gap_attribution | 21.57 | 22.21 | 0.54 | -0.12 | 22.20 | 0.40 | 34.87 |
-| planted_patch | resnet50 | attribution_difference | 17.93 | 21.07 | 0.51 | -0.10 | 21.06 | 0.38 | 33.39 |
-| planted_patch | resnet50 | spray | 0.59 | -0.14 | -0.35 | -1.70 | -0.50 | 0.01 | -1.24 |
-| planted_patch | resnet50 | extremal_shift | 6.11 | 6.75 | -0.65 | -2.73 | 6.57 | 0.10 | 8.90 |
-| planted_patch | resnet50 | random_floor | 1.12 | -0.08 | 0.01 | -0.91 | -0.43 | 0.00 | -0.04 |
-| planted_patch | vit_b_16 | shift_assign | 15.42 | 7.24 | 0.03 | -0.07 | 7.23 | 0.07 | 10.64 |
-| planted_patch | vit_b_16 | cdea_shift | 17.47 | 12.04 | 0.03 | -0.07 | 12.03 | 0.15 | 16.76 |
-| planted_patch | vit_b_16 | gap_attribution | 12.63 | 10.64 | -0.04 | -0.25 | 10.63 | 0.26 | 14.32 |
-| planted_patch | vit_b_16 | attribution_difference | 13.69 | 6.77 | -0.42 | -1.57 | 6.75 | -0.03 | 7.92 |
-| planted_patch | vit_b_16 | spray | 0.60 | 0.00 | 0.02 | -0.03 | -0.04 | -0.00 | 0.01 |
-| planted_patch | vit_b_16 | extremal_shift | 10.94 | 3.51 | -0.30 | -1.02 | 3.50 | 0.26 | 4.65 |
-| planted_patch | vit_b_16 | random_floor | 0.77 | -0.01 | -0.01 | -0.07 | -0.04 | -0.00 | -0.03 |
-| colored_mnist | resnet50 | shift_assign | 1.60 | 0.01 | 2.05 | 1.00 | -0.75 | n/a | 2.17 |
-| colored_mnist | resnet50 | cdea_shift | 1.65 | 0.00 | 2.11 | 1.04 | -0.71 | n/a | 2.27 |
-| colored_mnist | resnet50 | gap_attribution | 1.48 | 0.07 | 1.69 | 0.73 | -0.74 | n/a | 1.77 |
-| colored_mnist | resnet50 | attribution_difference | 0.83 | -0.17 | 0.84 | 0.02 | -0.85 | n/a | 0.74 |
-| colored_mnist | resnet50 | spray | 0.40 | 0.05 | -0.04 | -0.16 | -0.02 | n/a | -0.01 |
-| colored_mnist | resnet50 | extremal_shift | 0.29 | -0.19 | 0.64 | -0.04 | -0.49 | n/a | 0.61 |
-| colored_mnist | resnet50 | random_floor | 0.19 | 0.02 | 0.00 | -0.15 | -0.07 | n/a | 0.04 |
-| colored_mnist | vit_b_16 | shift_assign | 0.99 | 0.16 | 0.64 | -0.14 | -0.04 | n/a | 1.64 |
-| colored_mnist | vit_b_16 | cdea_shift | 1.06 | 0.11 | 0.76 | -0.13 | -0.10 | n/a | 1.80 |
-| colored_mnist | vit_b_16 | gap_attribution | 1.06 | 0.04 | 1.04 | -0.07 | -0.19 | n/a | 2.15 |
-| colored_mnist | vit_b_16 | attribution_difference | 0.42 | -0.52 | 0.53 | -0.53 | -1.12 | n/a | 0.34 |
-| colored_mnist | vit_b_16 | spray | 0.07 | 0.01 | 0.04 | 0.01 | -0.03 | n/a | 0.02 |
-| colored_mnist | vit_b_16 | extremal_shift | 0.12 | -0.40 | 0.53 | -0.76 | -0.60 | n/a | 1.15 |
-| colored_mnist | vit_b_16 | random_floor | 0.04 | -0.01 | -0.00 | -0.06 | -0.05 | n/a | -0.02 |
+| waterbirds | resnet50 | shift_assign | 2.71 | 1.21 | 2.69 | 0.92 | 0.88 | n/a | 4.91 |
+| waterbirds | resnet50 | cdea_shift | 2.73 | 1.12 | 2.83 | 1.10 | 0.74 | n/a | 4.93 |
+| waterbirds | resnet50 | gap_attribution | 1.72 | 1.16 | 2.49 | 0.61 | 0.79 | n/a | 4.78 |
+| waterbirds | resnet50 | attribution_difference | 1.03 | 0.32 | 1.79 | -0.06 | -0.45 | n/a | 2.89 |
+| waterbirds | resnet50 | spray | 0.08 | -0.14 | 0.02 | -1.24 | -0.35 | n/a | 0.86 |
+| waterbirds | resnet50 | extremal_shift | 0.52 | -0.20 | 0.18 | -0.66 | -0.52 | n/a | 0.05 |
+| waterbirds | resnet50 | random_floor | 0.84 | 0.20 | -0.02 | -0.76 | -0.03 | n/a | 0.05 |
+| waterbirds | vit_b_16 | shift_assign | 2.75 | 1.17 | 2.11 | 0.35 | 1.06 | n/a | 5.03 |
+| waterbirds | vit_b_16 | cdea_shift | 3.11 | 1.07 | 2.24 | 0.51 | 0.95 | n/a | 4.96 |
+| waterbirds | vit_b_16 | gap_attribution | 2.02 | 1.18 | 1.59 | -0.58 | 1.01 | n/a | 4.79 |
+| waterbirds | vit_b_16 | attribution_difference | 0.41 | -1.12 | 0.57 | -1.59 | -1.84 | n/a | -0.13 |
+| waterbirds | vit_b_16 | spray | 0.61 | -0.20 | 0.11 | -0.28 | -0.39 | n/a | -0.16 |
+| waterbirds | vit_b_16 | extremal_shift | 0.62 | -0.14 | 0.36 | -0.77 | -0.39 | n/a | 0.43 |
+| waterbirds | vit_b_16 | random_floor | 0.80 | -0.05 | -0.01 | -0.62 | -0.23 | n/a | -0.06 |
+| imagenet9 | resnet50 | shift_assign | 2.20 | 1.04 | 3.05 | 1.55 | 0.59 | n/a | 4.92 |
+| imagenet9 | resnet50 | cdea_shift | 2.23 | 0.97 | 3.15 | 1.61 | 0.50 | n/a | 4.93 |
+| imagenet9 | resnet50 | gap_attribution | 1.14 | 0.89 | 2.33 | 0.45 | 0.34 | n/a | 4.32 |
+| imagenet9 | resnet50 | attribution_difference | 0.53 | 0.64 | 1.40 | -0.32 | -0.04 | n/a | 2.91 |
+| imagenet9 | resnet50 | spray | -0.02 | -0.04 | 0.11 | -1.00 | -0.53 | n/a | 0.20 |
+| imagenet9 | resnet50 | extremal_shift | 0.09 | -0.23 | 1.36 | -0.25 | -0.82 | n/a | 1.46 |
+| imagenet9 | resnet50 | random_floor | 0.22 | -0.01 | -0.00 | -0.80 | -0.40 | n/a | -0.06 |
+| imagenet9 | vit_b_16 | shift_assign | 1.49 | 0.96 | 2.17 | -0.30 | 0.72 | n/a | 5.41 |
+| imagenet9 | vit_b_16 | cdea_shift | 1.61 | 0.92 | 2.43 | 0.04 | 0.67 | n/a | 5.54 |
+| imagenet9 | vit_b_16 | gap_attribution | 0.86 | 0.88 | 1.34 | -1.36 | 0.68 | n/a | 5.07 |
+| imagenet9 | vit_b_16 | attribution_difference | 0.04 | -1.18 | 0.67 | -2.04 | -2.08 | n/a | 0.51 |
+| imagenet9 | vit_b_16 | spray | 0.04 | -0.03 | 0.25 | -0.26 | -0.35 | n/a | 0.02 |
+| imagenet9 | vit_b_16 | extremal_shift | 0.02 | 0.05 | 0.37 | -1.51 | -0.14 | n/a | 1.74 |
+| imagenet9 | vit_b_16 | random_floor | 0.09 | 0.07 | -0.05 | -0.64 | -0.23 | n/a | -0.04 |
+| planted_patch | resnet50 | shift_assign | 20.68 | 19.50 | 0.30 | -0.22 | 19.50 | 0.36 | 30.33 |
+| planted_patch | resnet50 | cdea_shift | 20.87 | 20.16 | 0.30 | -0.30 | 20.16 | 0.38 | 31.03 |
+| planted_patch | resnet50 | gap_attribution | 20.16 | 20.94 | 0.34 | -0.19 | 20.94 | 0.40 | 32.02 |
+| planted_patch | resnet50 | attribution_difference | 15.10 | 19.48 | 0.34 | -0.09 | 19.48 | 0.37 | 29.83 |
+| planted_patch | resnet50 | spray | 1.91 | 0.84 | -0.05 | -0.64 | 0.61 | 0.02 | 1.18 |
+| planted_patch | resnet50 | extremal_shift | 5.50 | 5.21 | -0.45 | -2.03 | 5.09 | 0.08 | 6.54 |
+| planted_patch | resnet50 | random_floor | 0.73 | -0.15 | 0.12 | -0.37 | -0.39 | -0.00 | 0.08 |
+| planted_patch | vit_b_16 | shift_assign | 16.11 | 7.64 | 0.01 | -0.06 | 7.64 | 0.08 | 11.81 |
+| planted_patch | vit_b_16 | cdea_shift | 18.14 | 14.61 | 0.02 | -0.09 | 14.60 | 0.20 | 20.82 |
+| planted_patch | vit_b_16 | gap_attribution | 11.53 | 10.01 | -0.03 | -0.19 | 10.01 | 0.25 | 14.70 |
+| planted_patch | vit_b_16 | attribution_difference | 14.54 | 7.39 | -0.38 | -1.11 | 7.35 | -0.00 | 9.67 |
+| planted_patch | vit_b_16 | spray | 0.43 | -0.01 | 0.01 | -0.01 | -0.03 | -0.00 | -0.01 |
+| planted_patch | vit_b_16 | extremal_shift | 12.29 | 4.89 | -0.19 | -0.81 | 4.88 | 0.22 | 6.63 |
+| planted_patch | vit_b_16 | random_floor | 0.38 | -0.01 | -0.00 | -0.04 | -0.03 | 0.00 | -0.02 |
+| colored_mnist | resnet50 | shift_assign | 1.59 | 0.10 | 2.45 | 1.35 | -0.67 | n/a | 2.86 |
+| colored_mnist | resnet50 | cdea_shift | 1.66 | 0.11 | 2.58 | 1.46 | -0.58 | n/a | 3.10 |
+| colored_mnist | resnet50 | gap_attribution | 1.52 | 0.12 | 1.94 | 0.76 | -0.66 | n/a | 2.45 |
+| colored_mnist | resnet50 | attribution_difference | 0.86 | -0.16 | 0.89 | 0.17 | -0.78 | n/a | 0.89 |
+| colored_mnist | resnet50 | spray | 0.18 | 0.04 | -0.05 | -0.20 | -0.03 | n/a | -0.04 |
+| colored_mnist | resnet50 | extremal_shift | 0.33 | -0.21 | 1.04 | 0.09 | -0.53 | n/a | 1.22 |
+| colored_mnist | resnet50 | random_floor | 0.23 | 0.02 | -0.02 | -0.17 | -0.09 | n/a | -0.03 |
+| colored_mnist | vit_b_16 | shift_assign | 0.86 | 0.11 | 0.64 | -0.17 | -0.13 | n/a | 1.61 |
+| colored_mnist | vit_b_16 | cdea_shift | 0.95 | 0.11 | 0.74 | -0.13 | -0.10 | n/a | 1.81 |
+| colored_mnist | vit_b_16 | gap_attribution | 0.97 | -0.07 | 0.79 | -0.18 | -0.42 | n/a | 1.45 |
+| colored_mnist | vit_b_16 | attribution_difference | 0.33 | -0.86 | 0.62 | -0.20 | -1.67 | n/a | -0.28 |
+| colored_mnist | vit_b_16 | spray | 0.07 | 0.00 | 0.05 | 0.01 | -0.03 | n/a | 0.04 |
+| colored_mnist | vit_b_16 | extremal_shift | 0.09 | -0.48 | 0.61 | -0.75 | -0.85 | n/a | 1.06 |
+| colored_mnist | vit_b_16 | random_floor | 0.03 | 0.00 | 0.02 | -0.05 | -0.05 | n/a | -0.01 |
 
-## 11. Method means, seed 0, area 5 percent
-
-Means at area 0.05. Each entry is the mean over the pooled images of the finished seeds.
-
-| Dataset | Backbone | Method | TC | ΔD | RN | PUR_R | PUR_S | RoleSep | SPC |
-|---|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | 2.86 | 1.06 | 2.98 | 0.73 | 0.72 | n/a | 5.80 |
-| waterbirds | resnet50 | cdea_shift | 2.90 | 1.02 | 3.16 | 0.80 | 0.61 | n/a | 5.90 |
-| waterbirds | resnet50 | gap_attribution | 1.82 | 1.32 | 2.60 | 0.28 | 1.01 | n/a | 6.09 |
-| waterbirds | resnet50 | attribution_difference | 0.71 | 0.14 | 1.71 | -0.75 | -0.68 | n/a | 3.48 |
-| waterbirds | resnet50 | spray | 0.04 | -0.77 | -0.12 | -1.91 | -1.00 | n/a | 0.94 |
-| waterbirds | resnet50 | extremal_shift | 0.51 | -0.19 | 0.09 | -0.73 | -0.59 | n/a | -0.06 |
-| waterbirds | resnet50 | random_floor | 0.80 | 0.13 | -0.11 | -0.97 | -0.21 | n/a | -0.17 |
-| waterbirds | vit_b_16 | shift_assign | 3.29 | 1.28 | 1.90 | 0.24 | 1.04 | n/a | 4.37 |
-| waterbirds | vit_b_16 | cdea_shift | 3.45 | 1.20 | 1.98 | 0.23 | 0.95 | n/a | 4.56 |
-| waterbirds | vit_b_16 | gap_attribution | 2.66 | 1.71 | 1.74 | -0.39 | 1.52 | n/a | 5.60 |
-| waterbirds | vit_b_16 | attribution_difference | 0.62 | -1.28 | 0.67 | -1.49 | -1.93 | n/a | 0.31 |
-| waterbirds | vit_b_16 | spray | 0.68 | -0.01 | 0.04 | -0.43 | -0.14 | n/a | 0.11 |
-| waterbirds | vit_b_16 | extremal_shift | 0.75 | -0.12 | -0.01 | -1.70 | -0.47 | n/a | -0.40 |
-| waterbirds | vit_b_16 | random_floor | 1.28 | 0.12 | -0.05 | -0.67 | -0.01 | n/a | 0.13 |
-| imagenet9 | resnet50 | shift_assign | 2.51 | 1.17 | 2.85 | 1.18 | 0.62 | n/a | 5.06 |
-| imagenet9 | resnet50 | cdea_shift | 2.52 | 1.20 | 2.95 | 1.23 | 0.67 | n/a | 5.11 |
-| imagenet9 | resnet50 | gap_attribution | 1.21 | 1.09 | 2.45 | 0.41 | 0.49 | n/a | 4.52 |
-| imagenet9 | resnet50 | attribution_difference | 0.71 | 0.56 | 1.79 | -0.35 | -0.05 | n/a | 3.29 |
-| imagenet9 | resnet50 | spray | 0.08 | 0.05 | 0.20 | -1.09 | -0.53 | n/a | 0.16 |
-| imagenet9 | resnet50 | extremal_shift | 0.25 | -0.24 | 0.96 | -0.86 | -0.76 | n/a | 0.95 |
-| imagenet9 | resnet50 | random_floor | 0.25 | -0.01 | 0.02 | -0.98 | -0.37 | n/a | 0.23 |
-| imagenet9 | vit_b_16 | shift_assign | 2.08 | 1.20 | 1.36 | -1.24 | 0.99 | n/a | 4.84 |
-| imagenet9 | vit_b_16 | cdea_shift | 2.38 | 1.08 | 1.62 | -0.73 | 0.74 | n/a | 4.73 |
-| imagenet9 | vit_b_16 | gap_attribution | 1.39 | 1.22 | 0.70 | -1.24 | 1.08 | n/a | 4.19 |
-| imagenet9 | vit_b_16 | attribution_difference | 0.77 | -0.26 | 0.12 | -1.90 | -0.89 | n/a | 0.13 |
-| imagenet9 | vit_b_16 | spray | 0.09 | -0.14 | 0.35 | -0.14 | -0.41 | n/a | 0.19 |
-| imagenet9 | vit_b_16 | extremal_shift | 0.06 | -0.06 | 0.40 | -1.19 | -0.27 | n/a | 0.89 |
-| imagenet9 | vit_b_16 | random_floor | 0.28 | -0.28 | 0.14 | -0.42 | -0.56 | n/a | -0.03 |
-| stanford_dogs | vit_b_16 | shift_assign | 0.50 | 0.24 | 2.66 | 1.97 | 0.18 | n/a | 3.29 |
-| stanford_dogs | vit_b_16 | cdea_shift | 0.48 | 0.27 | 2.76 | 2.00 | 0.22 | n/a | 3.38 |
-| stanford_dogs | vit_b_16 | gap_attribution | 0.47 | 0.33 | 2.24 | 1.46 | 0.31 | n/a | 3.42 |
-| stanford_dogs | vit_b_16 | attribution_difference | 0.16 | -0.02 | 1.93 | 1.08 | -0.65 | n/a | 1.74 |
-| stanford_dogs | vit_b_16 | spray | 0.04 | 0.02 | 0.15 | -0.05 | -0.16 | n/a | 0.16 |
-| stanford_dogs | vit_b_16 | extremal_shift | 0.03 | -0.12 | 0.83 | 0.25 | -0.46 | n/a | 0.79 |
-| stanford_dogs | vit_b_16 | random_floor | 0.05 | -0.01 | 0.05 | -0.14 | -0.24 | n/a | -0.06 |
-| planted_patch | resnet50 | shift_assign | 27.02 | 24.08 | 0.30 | -0.22 | 24.07 | 0.34 | 36.48 |
-| planted_patch | resnet50 | cdea_shift | 27.45 | 25.18 | 0.31 | -0.34 | 25.18 | 0.38 | 37.33 |
-| planted_patch | resnet50 | gap_attribution | 26.68 | 26.14 | 0.37 | -0.09 | 26.13 | 0.40 | 38.28 |
-| planted_patch | resnet50 | attribution_difference | 22.99 | 25.01 | 0.32 | -0.08 | 25.00 | 0.40 | 36.80 |
-| planted_patch | resnet50 | spray | -0.01 | -0.08 | 0.05 | -0.48 | -0.35 | 0.01 | -0.07 |
-| planted_patch | resnet50 | extremal_shift | 8.99 | 7.68 | -0.63 | -2.47 | 7.59 | 0.12 | 10.06 |
-| planted_patch | resnet50 | random_floor | 0.94 | -0.08 | 0.18 | -0.33 | -0.33 | -0.00 | 0.15 |
-| planted_patch | vit_b_16 | shift_assign | 16.82 | 7.50 | 0.02 | -0.02 | 7.49 | 0.06 | 10.53 |
-| planted_patch | vit_b_16 | cdea_shift | 17.65 | 13.50 | 0.02 | -0.01 | 13.50 | 0.17 | 18.77 |
-| planted_patch | vit_b_16 | gap_attribution | 10.11 | 8.05 | -0.00 | -0.07 | 8.05 | 0.24 | 11.95 |
-| planted_patch | vit_b_16 | attribution_difference | 14.83 | 8.41 | -0.25 | -0.84 | 8.40 | 0.03 | 11.38 |
-| planted_patch | vit_b_16 | spray | 0.19 | -0.01 | 0.02 | 0.01 | -0.03 | 0.00 | -0.00 |
-| planted_patch | vit_b_16 | extremal_shift | 11.60 | 4.54 | -0.15 | -0.61 | 4.54 | 0.26 | 5.78 |
-| planted_patch | vit_b_16 | random_floor | 0.85 | -0.01 | 0.01 | -0.00 | -0.02 | 0.00 | 0.01 |
-| colored_mnist | resnet50 | shift_assign | 1.73 | 0.09 | 2.56 | 1.53 | -0.66 | n/a | 2.68 |
-| colored_mnist | resnet50 | cdea_shift | 1.74 | 0.11 | 2.71 | 1.62 | -0.62 | n/a | 2.96 |
-| colored_mnist | resnet50 | gap_attribution | 1.68 | 0.01 | 2.10 | 0.82 | -0.86 | n/a | 2.33 |
-| colored_mnist | resnet50 | attribution_difference | 1.02 | -0.11 | 0.74 | 0.06 | -0.86 | n/a | 0.42 |
-| colored_mnist | resnet50 | spray | 0.19 | 0.04 | -0.11 | -0.23 | -0.01 | n/a | -0.08 |
-| colored_mnist | resnet50 | extremal_shift | 0.30 | -0.20 | 1.23 | 0.31 | -0.60 | n/a | 1.28 |
-| colored_mnist | resnet50 | random_floor | 0.24 | -0.00 | -0.03 | -0.17 | -0.10 | n/a | -0.04 |
-| colored_mnist | vit_b_16 | shift_assign | 1.02 | 0.40 | 0.43 | -0.15 | 0.31 | n/a | 1.66 |
-| colored_mnist | vit_b_16 | cdea_shift | 1.05 | 0.26 | 0.47 | -0.11 | 0.18 | n/a | 1.58 |
-| colored_mnist | vit_b_16 | gap_attribution | 0.97 | 0.14 | 0.59 | -0.41 | -0.04 | n/a | 1.72 |
-| colored_mnist | vit_b_16 | attribution_difference | 0.24 | -0.55 | 0.19 | -0.59 | -0.83 | n/a | -0.39 |
-| colored_mnist | vit_b_16 | spray | 0.01 | 0.01 | 0.03 | 0.01 | -0.02 | n/a | 0.02 |
-| colored_mnist | vit_b_16 | extremal_shift | -0.01 | -0.26 | 0.07 | -0.88 | -0.39 | n/a | 0.33 |
-| colored_mnist | vit_b_16 | random_floor | -0.10 | -0.02 | -0.01 | -0.07 | -0.05 | n/a | -0.06 |
-
-## 12. Other areas, confirmatory seeds
+## 9. Other areas, finished test seeds
 
 Areas 10 and 25 percent are reported. They are not a repair of the 5 percent comparison. A search-ahead label at 25 percent does not change the 5 percent method row.
 
@@ -615,35 +394,31 @@ Areas 10 and 25 percent are reported. They are not a repair of the 5 percent com
 
 | Dataset | Backbone | Seeds | Framing | Method row | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row ΔD − gap attribution |
 |---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | mixed | shift_assign | +0.31 [+0.24, +0.37] n=600  ahead | -0.13 [-0.20, -0.06] n=600  behind | +1.96 [+1.80, +2.12] n=600  ahead | -0.08 [-0.23, +0.06] n=600  level |
-| waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.28 [+0.19, +0.39] n=192  ahead | -0.05 [-0.16, +0.06] n=192  level | +1.98 [+1.60, +2.35] n=192  ahead | +0.04 [-0.23, +0.30] n=192  level |
-| imagenet9 | resnet50 | 1,2,3 | mixed | shift_assign | +0.41 [+0.31, +0.52] n=600  ahead | -0.03 [-0.14, +0.09] n=600  level | +1.37 [+1.15, +1.59] n=600  ahead | +0.05 [-0.16, +0.29] n=600  level |
-| imagenet9 | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.51 [+0.30, +0.73] n=192  ahead | +0.02 [-0.20, +0.24] n=192  level | +1.24 [+0.81, +1.70] n=192  ahead | +0.05 [-0.39, +0.47] n=192  level |
-| stanford_dogs | resnet50 | 1,2,3 | mixed | shift_assign | +0.06 [+0.04, +0.08] n=600  ahead | -0.01 [-0.04, +0.01] n=600  level | +0.37 [+0.32, +0.41] n=600  ahead | +0.07 [+0.02, +0.12] n=600  ahead |
-| stanford_dogs | vit_b_16 | 1,2,3 | assignment | shift_assign | +0.04 [-0.01, +0.09] n=192  level | -0.02 [-0.06, +0.01] n=192  level | +0.32 [+0.21, +0.42] n=192  ahead | -0.16 [-0.25, -0.06] n=192  behind |
-| planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.08 [+0.04, +0.12] n=600  ahead | -0.02 [-0.10, +0.06] n=600  level | +0.61 [+0.45, +0.79] n=600  ahead | +0.80 [+0.67, +0.94] n=600  ahead |
-| planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.13 [+1.54, +2.74] n=192  ahead | +5.64 [+4.57, +6.66] n=192  ahead | +0.66 [+0.22, +1.14] n=192  ahead | +4.49 [+3.43, +5.49] n=192  ahead |
-| colored_mnist | resnet50 | 1,2,3 | mixed | shift_assign | +0.08 [+0.03, +0.13] n=600  ahead | -0.05 [-0.13, +0.02] n=600  level | +0.64 [+0.54, +0.74] n=600  ahead | -0.21 [-0.34, -0.09] n=600  behind |
-| colored_mnist | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.22 [+0.14, +0.31] n=192  ahead | -0.11 [-0.24, +0.02] n=192  level | +0.48 [+0.31, +0.67] n=192  ahead | +0.51 [+0.20, +0.85] n=192  ahead |
+| waterbirds | resnet50 | 0,1 | mixed | shift_assign | +0.23 [+0.16, +0.31] n=400  ahead | -0.03 [-0.11, +0.05] n=400  level | +1.75 [+1.56, +1.95] n=400  ahead | -0.10 [-0.29, +0.10] n=400  level |
+| waterbirds | vit_b_16 | 0,1 | mixed | shift_assign | +0.66 [+0.42, +0.92] n=128  ahead | -0.11 [-0.32, +0.09] n=128  level | +2.03 [+1.43, +2.68] n=128  ahead | -0.08 [-0.47, +0.34] n=128  level |
+| imagenet9 | resnet50 | 0,1 | mixed | shift_assign | +0.25 [+0.17, +0.34] n=400  ahead | -0.09 [-0.20, +0.03] n=400  level | +1.42 [+1.23, +1.62] n=400  ahead | +0.26 [+0.03, +0.49] n=400  ahead |
+| imagenet9 | vit_b_16 | 0,1 | mixed | shift_assign | +0.28 [+0.15, +0.42] n=128  ahead | -0.07 [-0.19, +0.03] n=128  level | +1.42 [+0.98, +1.86] n=128  ahead | -0.18 [-0.58, +0.21] n=128  level |
+| planted_patch | resnet50 | 0,1 | mixed | shift_assign | +0.04 [+0.01, +0.09] n=400  ahead | -0.08 [-0.27, +0.10] n=400  level | +1.10 [+0.79, +1.42] n=400  ahead | +0.78 [+0.57, +0.99] n=400  ahead |
+| planted_patch | vit_b_16 | 0,1,2 | search ahead | cdea_shift | +2.02 [+1.45, +2.62] n=192  ahead | +6.83 [+5.74, +7.97] n=192  ahead | +0.99 [+0.54, +1.49] n=192  ahead | +6.67 [+5.65, +7.68] n=192  ahead |
+| colored_mnist | resnet50 | 0,1 | mixed | shift_assign | +0.15 [+0.04, +0.26] n=400  ahead | -0.07 [-0.16, +0.02] n=400  level | +0.60 [+0.47, +0.74] n=400  ahead | -0.21 [-0.36, -0.07] n=400  behind |
+| colored_mnist | vit_b_16 | 0,1 | mixed | shift_assign | +0.16 [+0.09, +0.24] n=128  ahead | +0.14 [-0.00, +0.31] n=128  level | +0.47 [+0.28, +0.69] n=128  ahead | +0.47 [+0.11, +0.86] n=128  ahead |
 
 ### Area 25 percent
 
 | Dataset | Backbone | Seeds | Framing | Method row | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row ΔD − gap attribution |
 |---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | mixed | shift_assign | +0.53 [+0.44, +0.62] n=600  ahead | -0.12 [-0.22, -0.02] n=600  behind | +1.17 [+0.99, +1.35] n=600  ahead | -0.09 [-0.24, +0.07] n=600  level |
-| waterbirds | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.40 [+0.27, +0.55] n=192  ahead | -0.03 [-0.20, +0.14] n=192  level | +1.13 [+0.74, +1.54] n=192  ahead | -0.02 [-0.30, +0.27] n=192  level |
-| imagenet9 | resnet50 | 1,2,3 | search ahead | cdea_shift | +0.79 [+0.65, +0.93] n=600  ahead | +0.15 [+0.01, +0.28] n=600  ahead | +1.17 [+0.98, +1.36] n=600  ahead | +0.45 [+0.19, +0.69] n=600  ahead |
-| imagenet9 | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +0.77 [+0.52, +1.03] n=192  ahead | +0.42 [+0.13, +0.72] n=192  ahead | +1.26 [+0.85, +1.70] n=192  ahead | +0.57 [-0.02, +1.15] n=192  level |
-| stanford_dogs | resnet50 | 1,2,3 | mixed | shift_assign | +0.09 [+0.07, +0.12] n=600  ahead | -0.02 [-0.05, +0.02] n=600  level | +0.23 [+0.18, +0.28] n=600  ahead | +0.10 [+0.04, +0.16] n=600  ahead |
-| stanford_dogs | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.11 [+0.05, +0.19] n=192  ahead | -0.04 [-0.11, +0.02] n=192  level | -0.05 [-0.18, +0.06] n=192  level | -0.23 [-0.37, -0.09] n=192  behind |
-| planted_patch | resnet50 | 1,2,3 | mixed | shift_assign | +0.12 [+0.06, +0.18] n=600  ahead | +0.05 [-0.05, +0.13] n=600  level | -0.04 [-0.13, +0.07] n=600  level | +0.04 [-0.09, +0.17] n=600  level |
-| planted_patch | vit_b_16 | 1,2,3 | search ahead | cdea_shift | +2.14 [+1.55, +2.75] n=192  ahead | +5.86 [+4.75, +6.93] n=192  ahead | -0.20 [-0.49, +0.09] n=192  level | +3.92 [+2.87, +4.97] n=192  ahead |
-| colored_mnist | resnet50 | 1,2,3 | assignment | shift_assign | +0.05 [-0.02, +0.14] n=600  level | -0.02 [-0.15, +0.11] n=600  level | -0.17 [-0.27, -0.08] n=600  behind | -1.23 [-1.44, -1.01] n=600  behind |
-| colored_mnist | vit_b_16 | 1,2,3 | mixed | shift_assign | +0.30 [+0.23, +0.38] n=192  ahead | -0.67 [-1.00, -0.36] n=192  behind | -0.63 [-0.84, -0.47] n=192  behind | +1.40 [+0.90, +1.89] n=192  ahead |
+| waterbirds | resnet50 | 0,1 | mixed | shift_assign | +0.55 [+0.44, +0.67] n=400  ahead | +0.04 [-0.08, +0.16] n=400  level | +0.87 [+0.64, +1.10] n=400  ahead | -0.35 [-0.55, -0.16] n=400  behind |
+| waterbirds | vit_b_16 | 0,1 | mixed | shift_assign | +0.85 [+0.55, +1.18] n=128  ahead | -0.06 [-0.34, +0.21] n=128  level | +1.05 [+0.34, +1.80] n=128  ahead | +0.56 [+0.02, +1.10] n=128  ahead |
+| imagenet9 | resnet50 | 0,1 | mixed | shift_assign | +0.50 [+0.39, +0.63] n=400  ahead | -0.13 [-0.28, +0.01] n=400  level | +0.71 [+0.50, +0.92] n=400  ahead | +0.55 [+0.28, +0.81] n=400  ahead |
+| imagenet9 | vit_b_16 | 0,1 | mixed | shift_assign | +0.70 [+0.45, +0.98] n=128  ahead | +0.06 [-0.18, +0.31] n=128  level | +0.62 [+0.12, +1.14] n=128  ahead | +0.02 [-0.49, +0.51] n=128  level |
+| planted_patch | resnet50 | 0,1 | mixed | shift_assign | +0.24 [+0.14, +0.36] n=400  ahead | +0.08 [-0.07, +0.22] n=400  level | -0.24 [-0.48, -0.01] n=400  behind | +0.08 [-0.17, +0.33] n=400  level |
+| planted_patch | vit_b_16 | 0,1,2 | search ahead | cdea_shift | +2.05 [+1.49, +2.67] n=192  ahead | +7.37 [+6.26, +8.53] n=192  ahead | +0.14 [-0.08, +0.44] n=192  level | +6.64 [+5.61, +7.67] n=192  ahead |
+| colored_mnist | resnet50 | 0,1 | assignment | shift_assign | +0.07 [-0.03, +0.18] n=400  level | -0.02 [-0.18, +0.14] n=400  level | -0.14 [-0.26, -0.02] n=400  behind | -1.31 [-1.55, -1.04] n=400  behind |
+| colored_mnist | vit_b_16 | 0,1 | mixed | shift_assign | +0.21 [+0.13, +0.30] n=128  ahead | -0.69 [-1.12, -0.30] n=128  behind | -0.40 [-0.59, -0.25] n=128  behind | +1.53 [+0.99, +2.12] n=128  ahead |
 
-## 13. Ablations
+## 10. Ablations
 
-Confirmatory seeds that have finished, then seed 0.
+Ablations stay on the val cells. The test read ran core methods only. These rows are not test results. Confirmatory val seeds, then seed 0.
 
 Ablations on Waterbirds and planted-patch ResNet-50, area 5%. The difference is the ablation minus the default `cdea_shift` of the same images.
 
@@ -683,332 +458,189 @@ Ablations on Waterbirds and planted-patch ResNet-50, area 5%. The difference is 
 | planted_patch | 0 | cdea_shift:S7_fixed_boundary | -0.31 [-0.64, -0.02] n=200  behind | -0.74 [-1.22, -0.31] n=200  behind |
 | planted_patch | 0 | cdea_shift:S8_fractional | -0.55 [-0.96, -0.19] n=200  behind | +0.26 [+0.03, +0.51] n=200  ahead |
 
-## 14. Search diagnostics
+## 11. Search diagnostics, finished test seeds
 
 `same_as_init` is the share of images whose final top cells equal the step-0 plan's top cells. That is D9. It is not the same bit as the keep-assignment test, which compares payoffs. `overshoot_share` is the share of the transplant payoff that comes from crossing past the other environment's score. That is D3. Both are defined for `cdea_shift` only.
 
-Confirmatory seeds:
-
 | Dataset | Backbone | Seeds | Mean same_as_init | Mean overshoot |
 |---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | 0.57 | 0.05 |
-| waterbirds | vit_b_16 | 1,2,3 | 0.75 | 0.21 |
-| imagenet9 | resnet50 | 1,2,3 | 0.61 | 0.38 |
-| imagenet9 | vit_b_16 | 1,2,3 | 0.64 | 0.54 |
-| stanford_dogs | resnet50 | 1,2,3 | 0.57 | 0.63 |
-| stanford_dogs | vit_b_16 | 1,2,3 | 0.75 | 0.26 |
-| planted_patch | resnet50 | 1,2,3 | 0.66 | 0.01 |
-| planted_patch | vit_b_16 | 1,2,3 | 0.45 | 0.05 |
-| colored_mnist | resnet50 | 1,2,3 | 0.48 | 0.03 |
-| colored_mnist | vit_b_16 | 1,2,3 | 0.60 | 0.09 |
+| waterbirds | resnet50 | 0,1 | 0.51 | 0.06 |
+| waterbirds | vit_b_16 | 0,1 | 0.76 | 0.35 |
+| imagenet9 | resnet50 | 0,1 | 0.63 | 0.63 |
+| imagenet9 | vit_b_16 | 0,1 | 0.73 | 0.34 |
+| planted_patch | resnet50 | 0,1 | 0.61 | 0.02 |
+| planted_patch | vit_b_16 | 0,1,2 | 0.36 | 0.01 |
+| colored_mnist | resnet50 | 0,1 | 0.47 | 0.04 |
+| colored_mnist | vit_b_16 | 0,1 | 0.56 | 0.32 |
 
-Seed 0:
-
-| Dataset | Backbone | Seeds | Mean same_as_init | Mean overshoot |
-|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | 0.58 | 0.07 |
-| waterbirds | vit_b_16 | 0 | 0.66 | 0.08 |
-| imagenet9 | resnet50 | 0 | 0.58 | 0.31 |
-| imagenet9 | vit_b_16 | 0 | 0.69 | 0.31 |
-| stanford_dogs | vit_b_16 | 0 | 0.77 | 0.34 |
-| planted_patch | resnet50 | 0 | 0.56 | 0.03 |
-| planted_patch | vit_b_16 | 0 | 0.48 | 0.00 |
-| colored_mnist | resnet50 | 0 | 0.43 | 0.05 |
-| colored_mnist | vit_b_16 | 0 | 0.69 | 0.06 |
-
-## 15. Construction masses, confirmatory seeds
+## 12. Construction masses, finished test seeds
 
 Construction masses of the method row at area 5%. A transplant that copies the background can put shortcut mass on the background; the plan says the text states that.
 
 | Dataset | Backbone | Seeds | Method row | Shortcut mass on background | Robust mass on foreground | Random-mask background mass |
 |---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | shift_assign | 0.93 | 0.56 | 0.87 |
-| waterbirds | vit_b_16 | 1,2,3 | shift_assign | 0.90 | 0.47 | 0.87 |
-| stanford_dogs | resnet50 | 1,2,3 | shift_assign | 0.68 | 0.91 | 0.45 |
-| stanford_dogs | vit_b_16 | 1,2,3 | shift_assign | 0.72 | 0.86 | 0.42 |
-| planted_patch | resnet50 | 1,2,3 | shift_assign | 0.40 | 0.99 | 0.04 |
-| planted_patch | vit_b_16 | 1,2,3 | cdea_shift | 0.62 | 0.97 | 0.04 |
+| waterbirds | resnet50 | 0,1 | shift_assign | 0.92 | 0.57 | 0.87 |
+| waterbirds | vit_b_16 | 0,1 | shift_assign | 0.91 | 0.45 | 0.86 |
+| planted_patch | resnet50 | 0,1 | shift_assign | 0.41 | 0.98 | 0.04 |
+| planted_patch | vit_b_16 | 0,1,2 | cdea_shift | 0.58 | 0.97 | 0.04 |
 
-## 16. Runtime and failed rows, confirmatory seeds
+## 13. Runtime and failed rows, finished test seeds
 
 Mean seconds per image at area 5%, pooled over the finished seeds. The cell records one time per method row.
 
 | Dataset | Backbone | Method | Seconds per image | Failed share | Constant share |
 |---|---|---|---|---|---|
-| waterbirds | resnet50 | shift_assign | 1.56 | 0.00 | 0.00 |
-| waterbirds | resnet50 | cdea_shift | 4.28 | 0.00 | 0.00 |
-| waterbirds | resnet50 | gap_attribution | 4.45 | 0.00 | 0.00 |
-| waterbirds | resnet50 | attribution_difference | 4.20 | 0.00 | 0.02 |
-| waterbirds | resnet50 | spray | 0.30 | 0.00 | 0.00 |
-| waterbirds | resnet50 | extremal_shift | 46.04 | 0.00 | 0.00 |
-| waterbirds | resnet50 | random_floor | 0.32 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | shift_assign | 2.47 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | cdea_shift | 7.72 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | gap_attribution | 2.82 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | attribution_difference | 2.77 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | spray | 0.34 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | extremal_shift | 64.50 | 0.00 | 0.00 |
-| waterbirds | vit_b_16 | random_floor | 0.34 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | shift_assign | 2.38 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | cdea_shift | 6.06 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | gap_attribution | 6.71 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | attribution_difference | 6.26 | 0.00 | 0.03 |
+| waterbirds | resnet50 | shift_assign | 1.90 | 0.00 | 0.00 |
+| waterbirds | resnet50 | cdea_shift | 6.41 | 0.00 | 0.00 |
+| waterbirds | resnet50 | gap_attribution | 5.56 | 0.00 | 0.00 |
+| waterbirds | resnet50 | attribution_difference | 5.31 | 0.00 | 0.03 |
+| waterbirds | resnet50 | spray | 0.40 | 0.00 | 0.00 |
+| waterbirds | resnet50 | extremal_shift | 48.40 | 0.00 | 0.00 |
+| waterbirds | resnet50 | random_floor | 0.45 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | shift_assign | 2.71 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | cdea_shift | 11.09 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | gap_attribution | 3.26 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | attribution_difference | 3.21 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | spray | 0.39 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | extremal_shift | 63.33 | 0.00 | 0.00 |
+| waterbirds | vit_b_16 | random_floor | 0.52 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | shift_assign | 2.36 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | cdea_shift | 6.14 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | gap_attribution | 6.74 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | attribution_difference | 6.34 | 0.00 | 0.01 |
 | imagenet9 | resnet50 | spray | 0.43 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | extremal_shift | 72.24 | 0.00 | 0.00 |
-| imagenet9 | resnet50 | random_floor | 0.43 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | shift_assign | 3.96 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | cdea_shift | 11.02 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | gap_attribution | 4.18 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | attribution_difference | 3.96 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | spray | 0.49 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | extremal_shift | 96.91 | 0.00 | 0.00 |
-| imagenet9 | vit_b_16 | random_floor | 0.49 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | shift_assign | 3.27 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | cdea_shift | 7.89 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | gap_attribution | 9.41 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | attribution_difference | 8.39 | 0.00 | 0.03 |
-| stanford_dogs | resnet50 | spray | 0.57 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | extremal_shift | 97.34 | 0.00 | 0.00 |
-| stanford_dogs | resnet50 | random_floor | 0.63 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | shift_assign | 5.57 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | cdea_shift | 15.02 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | gap_attribution | 5.83 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | attribution_difference | 5.39 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | spray | 0.67 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | extremal_shift | 132.03 | 0.00 | 0.00 |
-| stanford_dogs | vit_b_16 | random_floor | 0.66 | 0.00 | 0.00 |
-| planted_patch | resnet50 | shift_assign | 2.38 | 0.00 | 0.00 |
-| planted_patch | resnet50 | cdea_shift | 6.92 | 0.00 | 0.00 |
-| planted_patch | resnet50 | gap_attribution | 6.78 | 0.00 | 0.00 |
-| planted_patch | resnet50 | attribution_difference | 6.38 | 0.00 | 0.07 |
-| planted_patch | resnet50 | spray | 0.47 | 0.00 | 0.00 |
-| planted_patch | resnet50 | extremal_shift | 72.71 | 0.00 | 0.00 |
-| planted_patch | resnet50 | random_floor | 0.49 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | shift_assign | 3.88 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | cdea_shift | 11.51 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | gap_attribution | 4.08 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | attribution_difference | 3.84 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | spray | 0.48 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | extremal_shift | 94.57 | 0.00 | 0.00 |
-| planted_patch | vit_b_16 | random_floor | 0.52 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | extremal_shift | 71.35 | 0.00 | 0.00 |
+| imagenet9 | resnet50 | random_floor | 0.47 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | shift_assign | 4.34 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | cdea_shift | 17.05 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | gap_attribution | 4.61 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | attribution_difference | 4.40 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | spray | 0.59 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | extremal_shift | 94.01 | 0.00 | 0.00 |
+| imagenet9 | vit_b_16 | random_floor | 0.50 | 0.00 | 0.00 |
+| planted_patch | resnet50 | shift_assign | 2.78 | 0.00 | 0.00 |
+| planted_patch | resnet50 | cdea_shift | 8.65 | 0.00 | 0.00 |
+| planted_patch | resnet50 | gap_attribution | 9.23 | 0.00 | 0.01 |
+| planted_patch | resnet50 | attribution_difference | 8.69 | 0.00 | 0.14 |
+| planted_patch | resnet50 | spray | 0.66 | 0.00 | 0.00 |
+| planted_patch | resnet50 | extremal_shift | 74.52 | 0.00 | 0.00 |
+| planted_patch | resnet50 | random_floor | 0.48 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | shift_assign | 5.21 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | cdea_shift | 19.70 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | gap_attribution | 5.72 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | attribution_difference | 5.57 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | spray | 0.74 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | extremal_shift | 95.86 | 0.00 | 0.00 |
+| planted_patch | vit_b_16 | random_floor | 0.75 | 0.00 | 0.00 |
 | colored_mnist | resnet50 | shift_assign | 2.26 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | cdea_shift | 6.35 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | gap_attribution | 6.48 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | attribution_difference | 6.02 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | spray | 0.42 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | extremal_shift | 70.15 | 0.00 | 0.00 |
-| colored_mnist | resnet50 | random_floor | 0.44 | 0.00 | 0.00 |
-| colored_mnist | vit_b_16 | shift_assign | 3.92 | 0.00 | 0.00 |
-| colored_mnist | vit_b_16 | cdea_shift | 11.74 | 0.00 | 0.00 |
-| colored_mnist | vit_b_16 | gap_attribution | 3.92 | 0.00 | 0.01 |
-| colored_mnist | vit_b_16 | attribution_difference | 3.69 | 0.00 | 0.01 |
-| colored_mnist | vit_b_16 | spray | 0.48 | 0.00 | 0.00 |
-| colored_mnist | vit_b_16 | extremal_shift | 99.01 | 0.00 | 0.00 |
-| colored_mnist | vit_b_16 | random_floor | 0.48 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | cdea_shift | 6.02 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | gap_attribution | 6.46 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | attribution_difference | 5.97 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | spray | 0.43 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | extremal_shift | 72.46 | 0.00 | 0.00 |
+| colored_mnist | resnet50 | random_floor | 0.43 | 0.00 | 0.00 |
+| colored_mnist | vit_b_16 | shift_assign | 5.08 | 0.00 | 0.00 |
+| colored_mnist | vit_b_16 | cdea_shift | 17.78 | 0.00 | 0.00 |
+| colored_mnist | vit_b_16 | gap_attribution | 5.10 | 0.00 | 0.01 |
+| colored_mnist | vit_b_16 | attribution_difference | 4.94 | 0.00 | 0.01 |
+| colored_mnist | vit_b_16 | spray | 0.67 | 0.00 | 0.00 |
+| colored_mnist | vit_b_16 | extremal_shift | 98.01 | 0.00 | 0.00 |
+| colored_mnist | vit_b_16 | random_floor | 0.67 | 0.00 | 0.00 |
 
-## 17. Model accuracy on the scored val images
+## 14. Model accuracy on the scored test images
 
-### Confirmatory seeds
+### Finished test seeds
 
-Accuracy is the share of scored val images whose predicted class matches the label. It is a property of the checkpoint and the drawn images, not of the explanation.
-
-| Dataset | Backbone | Seeds | Accuracy | n |
-|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | 0.972 | 600 |
-| waterbirds | vit_b_16 | 1,2,3 | 0.922 | 192 |
-| imagenet9 | resnet50 | 1,2,3 | 0.943 | 600 |
-| imagenet9 | vit_b_16 | 1,2,3 | 0.953 | 192 |
-| stanford_dogs | resnet50 | 1,2,3 | 0.863 | 600 |
-| stanford_dogs | vit_b_16 | 1,2,3 | 0.885 | 192 |
-| planted_patch | resnet50 | 1,2,3 | 1.000 | 600 |
-| planted_patch | vit_b_16 | 1,2,3 | 1.000 | 192 |
-| colored_mnist | resnet50 | 1,2,3 | 1.000 | 600 |
-| colored_mnist | vit_b_16 | 1,2,3 | 1.000 | 192 |
-
-### Seed 0
-
-Accuracy is the share of scored val images whose predicted class matches the label. It is a property of the checkpoint and the drawn images, not of the explanation.
+Accuracy is the share of scored test images whose predicted class matches the label. It is a property of the checkpoint and the drawn images, not of the explanation.
 
 | Dataset | Backbone | Seeds | Accuracy | n |
 |---|---|---|---|---|
-| waterbirds | resnet50 | 0 | 0.980 | 200 |
-| waterbirds | vit_b_16 | 0 | 0.984 | 64 |
-| imagenet9 | resnet50 | 0 | 0.930 | 200 |
-| imagenet9 | vit_b_16 | 0 | 0.875 | 64 |
-| stanford_dogs | vit_b_16 | 0 | 0.938 | 64 |
-| planted_patch | resnet50 | 0 | 1.000 | 200 |
-| planted_patch | vit_b_16 | 0 | 1.000 | 64 |
-| colored_mnist | resnet50 | 0 | 1.000 | 200 |
-| colored_mnist | vit_b_16 | 0 | 1.000 | 64 |
+| waterbirds | resnet50 | 0,1 | 0.970 | 400 |
+| waterbirds | vit_b_16 | 0,1 | 0.930 | 128 |
+| imagenet9 | resnet50 | 0,1 | 0.905 | 400 |
+| imagenet9 | vit_b_16 | 0,1 | 0.930 | 128 |
+| planted_patch | resnet50 | 0,1 | 0.998 | 400 |
+| planted_patch | vit_b_16 | 0,1,2 | 1.000 | 192 |
+| colored_mnist | resnet50 | 0,1 | 0.998 | 400 |
+| colored_mnist | vit_b_16 | 0,1 | 0.984 | 128 |
 
-## 18. Degenerate checks D2 and D4
+## 15. Degenerate checks D2 and D4, finished test seeds
 
 These checks are computed from the stored records. D1 and D5 are asserted inside Sinkhorn and are not stored per image.
 
-### Confirmatory val cells
+### Finished test cells
 
 D2 and D4 are gates on `cdea_shift`. D2 passes when the mean soft-minus-hard payoff is at most 0.5 nats for both players. D4 passes when mean `ΔD` of `S` is above mean `ΔD` of the same mask rolled one cell. The assignment has no soft plan in the records, so D2 is not defined for `shift_assign`.
 
 | Dataset | Backbone | Seed | Soft−hard R | Soft−hard S | D2 | ΔD − translated | D4 |
 |---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 1 | -0.000 | +0.000 | pass | +0.845 | pass |
-| waterbirds | resnet50 | 2 | +0.000 | +0.004 | pass | +0.515 | pass |
-| waterbirds | resnet50 | 3 | +0.005 | -0.001 | pass | +1.084 | pass |
-| waterbirds | vit_b_16 | 1 | +0.001 | +0.018 | pass | +1.809 | pass |
-| waterbirds | vit_b_16 | 2 | -0.004 | -0.001 | pass | +0.512 | pass |
-| waterbirds | vit_b_16 | 3 | +0.000 | -0.009 | pass | +0.200 | pass |
-| imagenet9 | resnet50 | 1 | -0.001 | +0.013 | pass | +0.791 | pass |
-| imagenet9 | resnet50 | 2 | -0.003 | -0.008 | pass | +0.869 | pass |
-| imagenet9 | resnet50 | 3 | +0.002 | +0.004 | pass | +0.962 | pass |
-| imagenet9 | vit_b_16 | 1 | -0.000 | -0.004 | pass | +0.574 | pass |
-| imagenet9 | vit_b_16 | 2 | +0.000 | +0.002 | pass | +0.855 | pass |
-| imagenet9 | vit_b_16 | 3 | -0.000 | +0.025 | pass | +0.795 | pass |
-| stanford_dogs | resnet50 | 1 | +0.003 | +0.000 | pass | +0.137 | pass |
-| stanford_dogs | resnet50 | 2 | -0.002 | -0.001 | pass | +0.111 | pass |
-| stanford_dogs | resnet50 | 3 | -0.000 | +0.000 | pass | +0.102 | pass |
-| stanford_dogs | vit_b_16 | 1 | -0.000 | +0.000 | pass | +0.056 | pass |
-| stanford_dogs | vit_b_16 | 2 | +0.000 | -0.000 | pass | +0.122 | pass |
-| stanford_dogs | vit_b_16 | 3 | +0.000 | +0.000 | pass | +0.175 | pass |
-| planted_patch | resnet50 | 1 | +0.000 | -0.000 | pass | +12.545 | pass |
-| planted_patch | resnet50 | 2 | -0.000 | -0.000 | pass | +20.425 | pass |
-| planted_patch | resnet50 | 3 | -0.000 | +0.000 | pass | +15.319 | pass |
-| planted_patch | vit_b_16 | 1 | +0.000 | +0.000 | pass | +11.749 | pass |
-| planted_patch | vit_b_16 | 2 | +0.000 | +0.000 | pass | +11.459 | pass |
-| planted_patch | vit_b_16 | 3 | +0.000 | +0.002 | pass | +7.370 | pass |
-| colored_mnist | resnet50 | 1 | +0.003 | +0.002 | pass | +0.197 | pass |
-| colored_mnist | resnet50 | 2 | +0.002 | -0.001 | pass | +0.302 | pass |
-| colored_mnist | resnet50 | 3 | -0.001 | +0.001 | pass | +0.434 | pass |
-| colored_mnist | vit_b_16 | 1 | +0.000 | -0.004 | pass | +0.194 | pass |
-| colored_mnist | vit_b_16 | 2 | -0.001 | +0.000 | pass | +0.260 | pass |
-| colored_mnist | vit_b_16 | 3 | +0.000 | +0.004 | pass | +0.073 | pass |
+| waterbirds | resnet50 | 0 | -0.000 | -0.001 | pass | +0.738 | pass |
+| waterbirds | resnet50 | 1 | -0.002 | +0.001 | pass | +0.834 | pass |
+| waterbirds | vit_b_16 | 0 | -0.001 | +0.001 | pass | +0.539 | pass |
+| waterbirds | vit_b_16 | 1 | +0.002 | +0.000 | pass | +1.243 | pass |
+| imagenet9 | resnet50 | 0 | +0.003 | +0.001 | pass | +0.415 | pass |
+| imagenet9 | resnet50 | 1 | +0.005 | +0.001 | pass | +0.767 | pass |
+| imagenet9 | vit_b_16 | 0 | -0.007 | +0.001 | pass | +0.862 | pass |
+| imagenet9 | vit_b_16 | 1 | +0.000 | -0.001 | pass | +0.470 | pass |
+| planted_patch | resnet50 | 0 | +0.000 | -0.000 | pass | +20.372 | pass |
+| planted_patch | resnet50 | 1 | -0.001 | -0.000 | pass | +12.690 | pass |
+| planted_patch | vit_b_16 | 0 | +0.000 | +0.000 | pass | +10.977 | pass |
+| planted_patch | vit_b_16 | 1 | +0.000 | +0.000 | pass | +13.427 | pass |
+| planted_patch | vit_b_16 | 2 | +0.000 | +0.000 | pass | +11.503 | pass |
+| colored_mnist | resnet50 | 0 | +0.002 | +0.002 | pass | +0.445 | pass |
+| colored_mnist | resnet50 | 1 | +0.003 | +0.001 | pass | +0.150 | pass |
+| colored_mnist | vit_b_16 | 0 | +0.000 | +0.001 | pass | +0.288 | pass |
+| colored_mnist | vit_b_16 | 1 | -0.000 | +0.002 | pass | -0.058 | fail |
 
-### Seed 0 val cells
+## 16. Random-floor sanity check, finished test seeds
 
-D2 and D4 are gates on `cdea_shift`. D2 passes when the mean soft-minus-hard payoff is at most 0.5 nats for both players. D4 passes when mean `ΔD` of `S` is above mean `ΔD` of the same mask rolled one cell. The assignment has no soft plan in the records, so D2 is not defined for `shift_assign`.
-
-| Dataset | Backbone | Seed | Soft−hard R | Soft−hard S | D2 | ΔD − translated | D4 |
-|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | +0.002 | +0.006 | pass | +0.620 | pass |
-| waterbirds | vit_b_16 | 0 | -0.000 | -0.004 | pass | +0.636 | pass |
-| imagenet9 | resnet50 | 0 | +0.001 | -0.001 | pass | +0.830 | pass |
-| imagenet9 | vit_b_16 | 0 | +0.001 | +0.002 | pass | +1.383 | pass |
-| stanford_dogs | vit_b_16 | 0 | -0.000 | +0.000 | pass | +0.231 | pass |
-| planted_patch | resnet50 | 0 | -0.000 | -0.000 | pass | +20.846 | pass |
-| planted_patch | vit_b_16 | 0 | +0.000 | -0.000 | pass | +11.611 | pass |
-| colored_mnist | resnet50 | 0 | +0.000 | +0.001 | pass | +0.429 | pass |
-| colored_mnist | vit_b_16 | 0 | +0.000 | +0.001 | pass | +0.201 | pass |
-
-### Gate cells
-
-D2 and D4 are gates on `cdea_shift`. D2 passes when the mean soft-minus-hard payoff is at most 0.5 nats for both players. D4 passes when mean `ΔD` of `S` is above mean `ΔD` of the same mask rolled one cell. The assignment has no soft plan in the records, so D2 is not defined for `shift_assign`.
-
-| Dataset | Backbone | Seed | Soft−hard R | Soft−hard S | D2 | ΔD − translated | D4 |
-|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | +0.000 | -0.000 | pass | +0.559 | pass |
-| waterbirds | resnet50 | 1 | +0.000 | +0.000 | pass | +0.705 | pass |
-| planted_patch | resnet50 | 0 | -0.000 | -0.000 | pass | +19.999 | pass |
-| planted_patch | resnet50 | 1 | +0.004 | -0.000 | pass | +12.124 | pass |
-
-## 19. Random-floor sanity check, confirmatory seeds
-
-Method row minus `random_floor` at area 5 percent, finished confirmatory seeds pooled. This is a sanity check. It is not a claim in the plan.
+Method row minus `random_floor` at area 5 percent, finished test seeds pooled. This is a sanity check. It is not a claim in the plan.
 
 | Dataset | Backbone | Seeds | Method row | TC − random floor | ΔD − random floor |
 |---|---|---|---|---|---|
-| waterbirds | resnet50 | 1,2,3 | shift_assign | +1.90 [+1.78, +2.01] n=600  ahead | +0.90 [+0.77, +1.03] n=600  ahead |
-| waterbirds | vit_b_16 | 1,2,3 | shift_assign | +2.00 [+1.67, +2.33] n=192  ahead | +1.05 [+0.81, +1.31] n=192  ahead |
-| imagenet9 | resnet50 | 1,2,3 | shift_assign | +2.36 [+2.18, +2.56] n=600  ahead | +1.24 [+1.03, +1.47] n=600  ahead |
-| imagenet9 | vit_b_16 | 1,2,3 | shift_assign | +1.63 [+1.19, +2.07] n=192  ahead | +0.87 [+0.56, +1.19] n=192  ahead |
-| stanford_dogs | resnet50 | 1,2,3 | shift_assign | +0.44 [+0.40, +0.48] n=600  ahead | +0.21 [+0.16, +0.25] n=600  ahead |
-| stanford_dogs | vit_b_16 | 1,2,3 | shift_assign | +0.48 [+0.39, +0.58] n=192  ahead | +0.24 [+0.14, +0.35] n=192  ahead |
-| planted_patch | resnet50 | 1,2,3 | shift_assign | +20.85 [+20.19, +21.55] n=600  ahead | +21.92 [+21.30, +22.55] n=600  ahead |
-| planted_patch | vit_b_16 | 1,2,3 | cdea_shift | +16.70 [+16.05, +17.30] n=192  ahead | +12.05 [+11.11, +12.91] n=192  ahead |
-| colored_mnist | resnet50 | 1,2,3 | shift_assign | +1.41 [+1.27, +1.55] n=600  ahead | -0.01 [-0.09, +0.08] n=600  level |
-| colored_mnist | vit_b_16 | 1,2,3 | shift_assign | +0.95 [+0.73, +1.21] n=192  ahead | +0.17 [+0.02, +0.33] n=192  ahead |
+| waterbirds | resnet50 | 0,1 | shift_assign | +1.87 [+1.73, +2.01] n=400  ahead | +1.00 [+0.84, +1.17] n=400  ahead |
+| waterbirds | vit_b_16 | 0,1 | shift_assign | +1.95 [+1.46, +2.47] n=128  ahead | +1.21 [+0.86, +1.56] n=128  ahead |
+| imagenet9 | resnet50 | 0,1 | shift_assign | +1.98 [+1.80, +2.16] n=400  ahead | +1.05 [+0.86, +1.25] n=400  ahead |
+| imagenet9 | vit_b_16 | 0,1 | shift_assign | +1.40 [+1.04, +1.80] n=128  ahead | +0.89 [+0.58, +1.23] n=128  ahead |
+| planted_patch | resnet50 | 0,1 | shift_assign | +19.95 [+19.20, +20.75] n=400  ahead | +19.65 [+19.00, +20.30] n=400  ahead |
+| planted_patch | vit_b_16 | 0,1,2 | cdea_shift | +17.77 [+17.33, +18.17] n=192  ahead | +14.61 [+13.82, +15.35] n=192  ahead |
+| colored_mnist | resnet50 | 0,1 | shift_assign | +1.36 [+1.24, +1.49] n=400  ahead | +0.08 [-0.03, +0.18] n=400  level |
+| colored_mnist | vit_b_16 | 0,1 | shift_assign | +0.83 [+0.59, +1.13] n=128  ahead | +0.11 [-0.12, +0.39] n=128  level |
 
-## 20. Planted-patch SPC of every core method
+## 17. Planted-patch SPC of every core method, finished test seeds
 
 Planted-patch `SPC@5%` of every core method. The claim reports the method row. The other rows show whether a higher mass score belongs to a comparator.
 
 | Backbone | Seeds | Method | Mean SPC |
 |---|---|---|---|
-| resnet50 | 1,2,3 | shift_assign | 0.39 |
-| resnet50 | 1,2,3 | cdea_shift | 0.39 |
-| resnet50 | 1,2,3 | gap_attribution | 0.40 |
-| resnet50 | 1,2,3 | attribution_difference | 0.38 |
-| resnet50 | 1,2,3 | spray | 0.01 |
-| resnet50 | 1,2,3 | extremal_shift | 0.10 |
-| resnet50 | 1,2,3 | random_floor | 0.00 |
-| vit_b_16 | 1,2,3 | shift_assign | 0.07 |
-| vit_b_16 | 1,2,3 | cdea_shift | 0.15 |
-| vit_b_16 | 1,2,3 | gap_attribution | 0.26 |
-| vit_b_16 | 1,2,3 | attribution_difference | -0.03 |
-| vit_b_16 | 1,2,3 | spray | -0.00 |
-| vit_b_16 | 1,2,3 | extremal_shift | 0.26 |
-| vit_b_16 | 1,2,3 | random_floor | -0.00 |
+| resnet50 | 0,1 | shift_assign | 0.36 |
+| resnet50 | 0,1 | cdea_shift | 0.38 |
+| resnet50 | 0,1 | gap_attribution | 0.40 |
+| resnet50 | 0,1 | attribution_difference | 0.37 |
+| resnet50 | 0,1 | spray | 0.02 |
+| resnet50 | 0,1 | extremal_shift | 0.08 |
+| resnet50 | 0,1 | random_floor | -0.00 |
+| vit_b_16 | 0,1,2 | shift_assign | 0.08 |
+| vit_b_16 | 0,1,2 | cdea_shift | 0.20 |
+| vit_b_16 | 0,1,2 | gap_attribution | 0.25 |
+| vit_b_16 | 0,1,2 | attribution_difference | -0.00 |
+| vit_b_16 | 0,1,2 | spray | -0.00 |
+| vit_b_16 | 0,1,2 | extremal_shift | 0.22 |
+| vit_b_16 | 0,1,2 | random_floor | 0.00 |
 
-Seed 0:
+## 18. What the finished test cells say
 
-Planted-patch `SPC@5%` of every core method. The claim reports the method row. The other rows show whether a higher mass score belongs to a comparator.
+Finished test cells: 17 of 40. Test framing is search ahead on 3 of those cells: planted_patch vit_b_16 seed 0, planted_patch vit_b_16 seed 1, planted_patch vit_b_16 seed 2.
+The method row is the confirmatory val row. The search is that row on: planted_patch vit_b_16. The assignment is that row on: waterbirds resnet50, waterbirds vit_b_16, imagenet9 resnet50, imagenet9 vit_b_16, planted_patch resnet50, colored_mnist resnet50, colored_mnist vit_b_16.
+Pooled over the finished test seeds of each group, test framing is search ahead on 1 of 8 dataset-backbone groups: planted_patch vit_b_16 (seeds 0,1,2). That test framing does not re-select the method row.
+The transplant claim, method-row TC minus attribution difference ahead of 0, holds on 17 of 17 finished test cells.
+The deletion reading against gap attribution is behind on: planted_patch resnet50 seed 0, planted_patch resnet50 seed 1. The plan reports that comparison. A loss there leaves F and T unchanged.
+Against the random floor on TC, the method row is ahead on every finished test group.
+Against the random floor on ΔD, the method row is not ahead on: colored_mnist resnet50 (level), colored_mnist vit_b_16 (level).
+These test cells are still missing, so the tables are a writing read of the finished seeds: waterbirds resnet50 seed 2; waterbirds resnet50 seed 3; waterbirds resnet50 seed 4; waterbirds vit_b_16 seed 2; waterbirds vit_b_16 seed 3; waterbirds vit_b_16 seed 4; imagenet9 resnet50 seed 2; imagenet9 resnet50 seed 3; imagenet9 resnet50 seed 4; imagenet9 vit_b_16 seed 2; imagenet9 vit_b_16 seed 3; imagenet9 vit_b_16 seed 4; planted_patch resnet50 seed 2; planted_patch resnet50 seed 3; planted_patch resnet50 seed 4; planted_patch vit_b_16 seed 3; planted_patch vit_b_16 seed 4; colored_mnist resnet50 seed 2; colored_mnist resnet50 seed 3; colored_mnist resnet50 seed 4; colored_mnist vit_b_16 seed 2; colored_mnist vit_b_16 seed 3; colored_mnist vit_b_16 seed 4.
+Stanford Dogs is left out of this test read.
 
-| Backbone | Seeds | Method | Mean SPC |
-|---|---|---|---|
-| resnet50 | 0 | shift_assign | 0.34 |
-| resnet50 | 0 | cdea_shift | 0.38 |
-| resnet50 | 0 | gap_attribution | 0.40 |
-| resnet50 | 0 | attribution_difference | 0.40 |
-| resnet50 | 0 | spray | 0.01 |
-| resnet50 | 0 | extremal_shift | 0.12 |
-| resnet50 | 0 | random_floor | -0.00 |
-| vit_b_16 | 0 | shift_assign | 0.06 |
-| vit_b_16 | 0 | cdea_shift | 0.17 |
-| vit_b_16 | 0 | gap_attribution | 0.24 |
-| vit_b_16 | 0 | attribution_difference | 0.03 |
-| vit_b_16 | 0 | spray | 0.00 |
-| vit_b_16 | 0 | extremal_shift | 0.26 |
-| vit_b_16 | 0 | random_floor | 0.00 |
-
-## 21. What the finished confirmatory cells say
-
-Finished confirmatory cells: 30. The search is the headline on 3 of those cells: planted_patch vit_b_16 seed 1, planted_patch vit_b_16 seed 2, planted_patch vit_b_16 seed 3.
-Pooled over the finished confirmatory seeds of each group, the search is the headline on 1 of 10 dataset-backbone groups: planted_patch vit_b_16 (seeds 1,2,3).
-On the pooled confirmatory groups the assignment stays the method row on: waterbirds resnet50, waterbirds vit_b_16, imagenet9 resnet50, imagenet9 vit_b_16, stanford_dogs resnet50, stanford_dogs vit_b_16, planted_patch resnet50, colored_mnist resnet50, colored_mnist vit_b_16.
-The transplant claim, method-row TC minus attribution difference ahead of 0, holds on 30 of 30 finished confirmatory cells.
-The deletion reading against gap attribution is behind on: waterbirds resnet50 seed 2, stanford_dogs vit_b_16 seed 1, planted_patch resnet50 seed 1, planted_patch resnet50 seed 2, planted_patch resnet50 seed 3, colored_mnist resnet50 seed 1. The plan reports that comparison. A loss there leaves F and T unchanged.
-Against the random floor on TC, the method row is ahead on every finished confirmatory group.
-Against the random floor on ΔD, the method row is not ahead on: colored_mnist resnet50 (level).
-Confirmatory seeds 1–3 are complete on every dataset and backbone.
-Stanford Dogs ResNet-50 seed 0 is absent from the development read.
-
-## 21b. Partial held-out test read
-
-Finished test cells only. The queue is still running. Do not take a paper test number from this section until the missing-cell list in section 5 is empty.
-
-### Finished test cells, area 5 percent
-
-This table is a partial held-out read. It is not the paper test table until all 40 cells finish. The method row is the confirmatory val row for that dataset and backbone. Test framing is reported and does not change that row.
-
-| Dataset | Backbone | Seed | Val method row | Test framing | Search − assign, TC | Search − assign, ΔD | Method-row TC − attribution difference | Method-row TC − gap attribution | Method-row ΔD − gap attribution |
-|---|---|---|---|---|---|---|---|---|---|
-| waterbirds | resnet50 | 0 | shift_assign | mixed | -0.03 [-0.11, +0.05] n=200  level | -0.16 [-0.28, -0.03] n=200  behind | +1.81 [+1.60, +2.03] n=200  ahead | +1.00 [+0.83, +1.16] n=200  ahead | -0.03 [-0.28, +0.22] n=200  level |
-| waterbirds | resnet50 | 1 | shift_assign | assignment | +0.05 [-0.01, +0.12] n=200  level | -0.01 [-0.12, +0.11] n=200  level | +1.56 [+1.39, +1.74] n=200  ahead | +1.00 [+0.82, +1.19] n=200  ahead | +0.12 [-0.08, +0.31] n=200  level |
-| waterbirds | vit_b_16 | 0 | shift_assign | mixed | +0.26 [+0.10, +0.47] n=64  ahead | -0.16 [-0.34, -0.02] n=64  behind | +2.39 [+1.60, +3.18] n=64  ahead | +0.61 [+0.18, +1.07] n=64  ahead | -0.16 [-0.55, +0.22] n=64  level |
-| waterbirds | vit_b_16 | 1 | shift_assign | mixed | +0.45 [+0.17, +0.78] n=64  ahead | -0.03 [-0.24, +0.15] n=64  level | +2.29 [+1.48, +3.07] n=64  ahead | +0.85 [+0.30, +1.43] n=64  ahead | +0.13 [-0.39, +0.66] n=64  level |
-| imagenet9 | resnet50 | 0 | shift_assign | assignment | +0.05 [-0.03, +0.12] n=200  level | -0.09 [-0.20, +0.02] n=200  level | +1.79 [+1.54, +2.04] n=200  ahead | +1.05 [+0.86, +1.25] n=200  ahead | -0.02 [-0.27, +0.23] n=200  level |
-| imagenet9 | resnet50 | 1 | shift_assign | assignment | +0.02 [-0.05, +0.10] n=200  level | -0.05 [-0.17, +0.06] n=200  level | +1.55 [+1.33, +1.77] n=200  ahead | +1.07 [+0.88, +1.26] n=200  ahead | +0.33 [+0.06, +0.59] n=200  ahead |
-| imagenet9 | vit_b_16 | 0 | shift_assign | mixed | +0.00 [-0.10, +0.11] n=64  level | -0.09 [-0.19, -0.00] n=64  behind | +1.32 [+0.87, +1.84] n=64  ahead | +0.52 [+0.25, +0.80] n=64  ahead | +0.33 [-0.16, +0.84] n=64  level |
-| imagenet9 | vit_b_16 | 1 | shift_assign | mixed | +0.25 [+0.07, +0.47] n=64  ahead | -0.00 [-0.07, +0.06] n=64  level | +1.57 [+0.98, +2.28] n=64  ahead | +0.73 [+0.37, +1.17] n=64  ahead | -0.17 [-0.69, +0.35] n=64  level |
-| planted_patch | resnet50 | 0 | shift_assign | mixed | +0.34 [-0.05, +0.76] n=200  level | +1.13 [+0.70, +1.61] n=200  ahead | +4.93 [+3.79, +6.09] n=200  ahead | +0.27 [-0.26, +0.79] n=200  level | -2.32 [-3.00, -1.68] n=200  behind |
-| planted_patch | resnet50 | 1 | shift_assign | mixed | +0.04 [-0.10, +0.16] n=200  level | +0.17 [+0.07, +0.30] n=200  ahead | +6.23 [+5.36, +7.07] n=200  ahead | +0.77 [+0.46, +1.13] n=200  ahead | -0.56 [-0.84, -0.29] n=200  behind |
-| planted_patch | vit_b_16 | 0 | cdea_shift | search ahead | +1.51 [+0.83, +2.34] n=64  ahead | +6.90 [+5.06, +8.72] n=64  ahead | +2.37 [+1.35, +3.52] n=64  ahead | +7.32 [+6.20, +8.42] n=64  ahead | +6.45 [+4.52, +8.37] n=64  ahead |
-| planted_patch | vit_b_16 | 1 | cdea_shift | search ahead | +1.90 [+0.91, +3.08] n=64  ahead | +6.48 [+4.49, +8.55] n=64  ahead | +5.12 [+3.67, +6.69] n=64  ahead | +7.31 [+5.93, +8.66] n=64  ahead | +6.55 [+4.26, +8.77] n=64  ahead |
-| planted_patch | vit_b_16 | 2 | cdea_shift | search ahead | +2.69 [+1.64, +3.81] n=64  ahead | +7.50 [+5.57, +9.55] n=64  ahead | +3.31 [+2.18, +4.56] n=64  ahead | +5.21 [+4.13, +6.30] n=64  ahead | +0.78 [-0.89, +2.37] n=64  level |
-| colored_mnist | resnet50 | 0 | shift_assign | assignment | +0.05 [-0.00, +0.11] n=200  level | +0.00 [-0.07, +0.07] n=200  level | +0.72 [+0.59, +0.88] n=200  ahead | +0.11 [-0.02, +0.30] n=200  level | -0.01 [-0.13, +0.12] n=200  level |
-| colored_mnist | resnet50 | 1 | shift_assign | mixed | +0.10 [+0.03, +0.18] n=200  ahead | +0.01 [-0.09, +0.10] n=200  level | +0.74 [+0.57, +0.94] n=200  ahead | +0.02 [-0.09, +0.14] n=200  level | -0.04 [-0.18, +0.10] n=200  level |
-| colored_mnist | vit_b_16 | 0 | shift_assign | mixed | +0.10 [+0.03, +0.19] n=64  ahead | -0.01 [-0.10, +0.07] n=64  level | +0.78 [+0.50, +1.12] n=64  ahead | -0.12 [-0.29, +0.03] n=64  level | +0.17 [-0.09, +0.49] n=64  level |
-| colored_mnist | vit_b_16 | 1 | shift_assign | mixed | +0.08 [+0.03, +0.14] n=64  ahead | -0.00 [-0.09, +0.08] n=64  level | +0.29 [+0.17, +0.41] n=64  ahead | -0.10 [-0.19, -0.02] n=64  behind | +0.19 [-0.08, +0.53] n=64  level |
-
-## 22. How to use this in the 6-page paper
+## 19. How to use this in the 6-page paper
 
 Write the paper from the formulation and the plan, and take every number from a regenerated table in this file.
 
@@ -1017,57 +649,57 @@ A 6-page IEEE shape that fits the claims:
 1. Introduction. The two questions, robust and shortcut, and why a saliency difference is a different intervention from a transplant or a deletion.
 2. Method. The two payoffs, the assignment, and the search as the add-on that keeps the assignment unless the payoff rises.
 3. Comparators and scoring. Gap attribution, attribution difference, SpRAy, Extremal, and the shared ROAD scorer. State that the method trains the transplant and that ΔD is the deletion reading.
-4. Experiments. Five datasets, two backbones, the finished seeds, area 5 percent primary.
-5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the ablations in brief.
-6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs ResNet-50 seed 0 was not run. Seed 4 val was stopped. Dogs is left out of this test read. The test read is incomplete until all 40 cells finish.
+4. Experiments. Four test datasets, two backbones, the finished test seeds, area 5 percent primary. Dogs is left out of this test read.
+5. Results. Framing table, transplant table, deletion table, planted-patch mass, then the val ablations in brief.
+6. Limitations. ColoredMNIST is non-spatial. ΔD and TC answer different interventions. Dogs is left out of this test read. Remaining test seeds complete the statistics.
 
-Claim only what the finished cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. A partial test cell is not a paper test result. Seeds that are still missing stay out of the confirmation. The candidate grid is a recorded extra, not a selected configuration.
+Claim only what the finished test cells support. The search is the method on a group only when that group's confirmatory val framing is "search ahead". ΔD against gap attribution is the deletion reading. Remaining seeds stay out of the complete paper table until they finish. The candidate grid is a recorded extra, not a selected configuration.
 
 Suggested tables for the paper, all taken from this file after a final regeneration:
 
-- Table I. Framing: search minus assignment on TC and ΔD.
+- Table I. Framing: search minus assignment on TC and ΔD, from the finished test cells.
 - Table II. Transplant: method row minus attribution difference and gap attribution on TC.
 - Table III. Deletion reading: method row minus the same comparators on ΔD.
-- Table IV. Planted-patch SPC of the method row, with the other methods beside it, and the two ablations that change the payoff (S1) and the start (S4).
-- Setup text. Accuracy, grids, areas, seeds, and the checkpoint recipe from sections 4 and 17.
+- Table IV. Planted-patch SPC of the method row, with the other methods beside it, and the two val ablations that change the payoff (S1) and the start (S4).
+- Setup text. Accuracy, grids, areas, seeds, and the checkpoint recipe from sections 4 and 14.
 
-## 23. Claims to make, and claims not to make
+## 20. Claims to make, and claims not to make
 
-Make, once the confirmatory seeds are complete and the tables still support them:
+Make, once the finished test tables still support them:
 
-- The paper row is the assignment, except on a group whose 5 percent framing is search ahead.
-- The method row beats attribution difference on TC at 5 percent, on the cells where that interval is above 0.
+- The paper row is the assignment, except on a group whose confirmatory val 5 percent framing is search ahead.
+- The method row beats attribution difference on TC at 5 percent, on the finished test cells where that interval is above 0.
 - ΔD against gap attribution is the deletion reading. Report the wins, the ties, and the losses.
 - SPC on planted-patch is reported. A positive method-row SPC is not a claim that the method has the highest SPC.
-- S1 and S4 are the ablations that change the payoff and the start.
+- S1 and S4 are the val ablations that change the payoff and the start.
 
 Do not make:
 
 - A win on ΔD against gap attribution as a paper claim.
-- The search as the method on natural images, unless a finished group's 5 percent framing is search ahead.
-- The seed-0 planted-patch ResNet-50 search headline as a confirmation.
-- A result from seed 4 val, or from Dogs ResNet-50 seed 0.
-- A test-split result from an unfinished queue, or from the archived `7594e1bc` cells.
+- The search as the method on natural images, unless confirmatory val framing on that group is search ahead.
+- A confirmatory val number as a paper test result.
+- A result from the archived `7594e1bc` test cells.
 - A selected configuration from the candidate grid.
 - Areas 10 or 25 percent as a repair of the 5 percent comparison.
-- Family S as a rejection test. With five val datasets it cannot reject at 0.05. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
+- Family S as a rejection test. On this test read it is four ResNet-50 datasets, and the smallest two-sided p is 0.125.
+- A complete paper test table while section 5 still lists missing cells.
 
-## 24. Still needed for the paper text
+## 21. Still needed for the paper text
 
-The notes now hold the method, the protocol, and the result tables. The draft still needs material that is not a result number:
+The notes now hold the method, the protocol, and the finished test tables. The draft still needs material that is not a result number:
 
-- Citations for Waterbirds, ImageNet-9, Stanford Dogs, ROAD, Grad-CAM, integrated gradients, SpRAy, Extremal Perturbations, Sinkhorn, and HiGHS.
+- Citations for Waterbirds, ImageNet-9, ROAD, Grad-CAM, integrated gradients, SpRAy, Extremal Perturbations, Sinkhorn, and HiGHS.
 - A related-work paragraph that places transplant and deletion against saliency difference, without treating gap attribution or attribution difference as unmodified external papers.
 - One figure: a Waterbirds pair with the two masks. The notebook `notebooks/cdea_shift_example.ipynb` is a working example, not a paper figure.
 - Captions that define columns only.
 
-## 25. Still open
+## 22. Still open
 
-- Seeds 1–3 are the confirmatory val read. The inventory in section 5 is the record at the time this file was written.
-- Stanford Dogs ResNet-50 seed 0 is absent.
-- Seed 4 val was stopped and is not the confirmation.
+- The writing tables are the finished test cells at `9e577f3d`. The inventory in section 5 is the record at the time this file was written.
+- Remaining test seeds complete the statistics. Regenerate this file after they finish.
+- Stanford Dogs is left out of this test read.
+- Ablations remain the val tables in section 10.
 - The plan is frozen. Do not edit `SHIFT_EVAL_PLAN.md`.
-- The test read is incomplete. Paper test records are `results/paper/cells/test/shift/` at `9e577f3d`.
 - Do not use `results/archive/2026-12-28-shift-test-7594e1bc/`.
 
 Regenerate:
